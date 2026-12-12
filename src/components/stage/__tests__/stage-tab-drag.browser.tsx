@@ -53,6 +53,7 @@ afterEach(async () => {
 async function render(tabs: EditorTab[], active: string) {
   useEditorStore.setState({ tabs, activeTabId: active })
   await act(async () => root!.render(<StageWorkspace library={false} focus={false} />))
+  await document.fonts.load(getComputedStyle(strip()).font, '页')
 }
 
 const strip = () => document.querySelector<HTMLElement>('.stage-tabs')!
