@@ -540,7 +540,7 @@ describe('拖动标签调整顺序', () => {
     it('总章数清空后点别的标签，回来时是默认值', async () => {
       await render([form('设定', 'config'), page('甲')], '设定')
       await expect.poll(totalChapters, { timeout: 10_000 }).toBeTruthy()
-      await fillIn(totalChapters(), '{Control>}a{/Control}{Delete}')
+      await fillIn(totalChapters(), '{selectall}{Delete}')
       expect(totalChapters().value).toBe('')
       await press(label('甲'))
       await release()
