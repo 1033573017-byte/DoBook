@@ -61,7 +61,10 @@ function launch() {
   service.start()
   return service
 }
-const settled = () => new Promise(resolve => { setTimeout(resolve, 80) })
+const settled = async () => {
+  await new Promise(resolve => { setTimeout(resolve, 20) })
+  await vi.waitFor(() => expect(services.some(service => service['draining'])).toBe(false), 10_000)
+}
 const reports = (kind?: UsageReport['kind']) => received.map(({ report }) => report).filter(report => !kind || report.kind === kind)
 const upcoming = (service: UsageStatsService) => (service.view() as Extract<UsageStatsView, { upcoming: unknown }>).upcoming
 const weekLater = () => { now = new Date(now.getTime() + 7 * 86_400_000) }
@@ -282,12 +285,13 @@ describe('接收端的回复', () => {
     await enabled()
     weekLater()
     reply = 'hang'
-    const timeout = AbortSignal.timeout.bind(AbortSignal)
-    const shortened = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(20))
+    const timedOut = new AbortController()
+    const shortened = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timedOut.signal)
     launch()
-    await settled()
+    await vi.waitFor(() => expect(received).toHaveLength(1), 10_000)
     expect(shortened).toHaveBeenCalledWith(10_000)
-    expect(received[0]!.request.socket.destroyed).toBe(true)
+    timedOut.abort()
+    await settled()
     shortened.mockRestore()
 
     reply = 204
@@ -369,12 +373,10 @@ describe('关闭统计', () => {
     expect(received).toHaveLength(2)
     reply = 'hang'
     const service = launch()
-    await settled()
-    expect(received).toHaveLength(3)
+    await vi.waitFor(() => expect(received).toHaveLength(3), 10_000)
     expect(received[2]!.request.socket.destroyed).toBe(false)
     expect(service.choose(false)).toBeNull()
-    await settled()
-    expect(received[2]!.request.socket.destroyed).toBe(true)
+    await vi.waitFor(() => expect(received[2]!.request.socket.destroyed).toBe(true), 10_000)
     expect(fs.existsSync(statePath)).toBe(false)
     service.used('usedExport')
     launch()

@@ -119,10 +119,8 @@ it('写满特征词的作品从配模型写到定稿，发出的内容里一个�
 
   vi.setSystemTime(new Date(2026, 11, 22, 10))
   launch()
-  await settled()
-
-  expect(bodies.map(body => JSON.parse(body).kind)).toEqual([
-    'newcomer_step', 'newcomer_step', 'first_connection_failure', 'newcomer_step', 'newcomer_step', 'weekly'])
+  await vi.waitFor(() => expect(bodies.map(body => JSON.parse(body).kind)).toEqual([
+    'newcomer_step', 'newcomer_step', 'first_connection_failure', 'newcomer_step', 'newcomer_step', 'weekly']), 10_000)
   for (const body of bodies) {
     expect(body).not.toContain(SECRET_KEY)
     for (const character of SECRET) expect(body).not.toContain(character)
@@ -188,7 +186,7 @@ it('配置文件读不出时不问、不记、不发，也不覆盖它', async (
 it('换成英文界面后不问，已经开着的也停记停发', async () => {
   launch()
   await call('usage-stats:choose', true)
-  await settled()
+  await vi.waitFor(() => expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({ outbox: [] }), 10_000)
   expect(bodies).toHaveLength(1)
   await call('config:set', { locale: 'en-US' })
   expect(await call('usage-stats:read')).toEqual({ state: 'unavailable' })
