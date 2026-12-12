@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser'
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { APPEARANCE_STORAGE_KEY } from '../../../shared/appearance-profile'
 import type { UsageReport } from '../../../shared/usage-report'
 import type { UsageStatsView } from '../../../shared/usage-stats'
 import { useAppearanceStore, type AppearanceBootstrapDependencies } from '../../../stores/appearance-bootstrap'
@@ -59,6 +60,7 @@ afterEach(async () => {
   host.remove()
   useLocaleStore.setState(originalLocale)
   useAppearanceStore.setState(useAppearanceStore.getInitialState(), true)
+  localStorage.removeItem(APPEARANCE_STORAGE_KEY)
   resetPromptLedger()
   delete window.aiNovelAPI
 })

@@ -14,6 +14,7 @@ const electron = vi.hoisted(() => ({
   listeners: new Map<string, () => void>(),
   locale: 'zh-CN',
 }))
+const samples = vi.hoisted((): Promise<unknown>[] => [])
 vi.mock('electron', () => ({
   app: {
     isPackaged: false, getLocale: () => electron.locale, getVersion: () => '1.5.6',
@@ -21,6 +22,15 @@ vi.mock('electron', () => ({
   },
   ipcMain: { handle: (channel: string, handler: IpcHandler) => { electron.handlers.set(channel, handler) } },
 }))
+
+vi.mock('../../services/usage-stats/samples', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../services/usage-stats/samples')>()
+  return { ...actual, sampleWorkCustomization: (projectRoot: string) => {
+    const sample = actual.sampleWorkCustomization(projectRoot)
+    samples.push(sample)
+    return sample
+  } }
+})
 
 import { acceptUsageReport } from '../../../src/shared/usage-report'
 import type { UsageStatsView } from '../../../src/shared/usage-stats'
@@ -85,7 +95,9 @@ beforeEach(() => {
   session = { projectId: lease.projectId, leaseId: lease.leaseId, projectPath: lease.rootPath }
   openCanonicalProjectFixture(lease.rootPath)
 })
-afterEach(() => {
+afterEach(async () => {
+  await Promise.allSettled(samples.splice(0))
+  await settled()
   vi.useRealTimers()
   closeProjectDatabase()
   projectAccess.invalidateCurrentSession()
@@ -146,7 +158,7 @@ it('清空过的提示词不算，保存了新的才算', async () => {
   }
   const reported = async () => (await call<Extract<UsageStatsView, { upcoming: unknown }>>('usage-stats:read')).upcoming.at(-1)!.fields
   await customized('')
-  await settled()
+  await Promise.all(samples)
   expect(await reported()).toMatchObject({ hasCustomPrompts: false })
   await customized('{}')
   await vi.waitFor(async () => expect(await reported()).toMatchObject({ hasCustomPrompts: true }), 10_000)
