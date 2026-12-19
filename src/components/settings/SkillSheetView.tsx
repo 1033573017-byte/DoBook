@@ -6,6 +6,7 @@ import { WRITING_SKILL_STAGES, type WritingSkillStage } from '../../shared/writi
 import type { LocalizedText } from '../../i18n/core'
 import { useLocaleStore } from '../../stores/locale-store'
 import type { LoadedSkill } from '../../services/agent/skill-registry'
+import { getStageSkillIds, type WritingSkillBindingsMap } from '../../services/agent/writing-skill-bindings'
 import { Button } from '../ui/Button'
 
 export const STAGE_COPY: Record<WritingSkillStage, readonly [string, string, string]> = {
@@ -99,7 +100,7 @@ export function stageShortCopy(text: LocalizedText, stage: WritingSkillStage): s
 
 interface SkillSheetViewProps {
   skill: LoadedSkill
-  bindings: Partial<Record<WritingSkillStage, string>>
+  bindings: WritingSkillBindingsMap
   onBack?: () => void
   onManageBindings?: () => void
   embedded?: boolean
@@ -123,7 +124,7 @@ export function SkillSheetView({ skill, bindings, onBack, onManageBindings, embe
     }
   }
 
-  const activeStages = WRITING_SKILL_STAGES.filter(stage => bindings[stage] === skill.skillId)
+  const activeStages = WRITING_SKILL_STAGES.filter(stage => getStageSkillIds(bindings, stage).includes(skill.skillId))
   const enabled = activeStages.length > 0
   const damaged = skill.writingSkill.reasons.includes('bundle-damaged')
   const compatLabel = skill.writingSkill.compatible

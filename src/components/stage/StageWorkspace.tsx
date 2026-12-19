@@ -7,9 +7,8 @@ import { navigate } from '../../stores/navigation/navigation-intents'
 import { useStageStore } from '../../stores/navigation/stage-store'
 import type { ProjectData } from '../../shared/ipc-channels'
 import { projectSessionContextFromProject, sameProjectPathKey } from '../../shared/project-session-context'
-import type { WritingSkillStage } from '../../shared/writing-skills'
 import { skillRegistry } from '../../services/agent/skill-registry'
-import { loadWritingSkillBindings } from '../../services/agent/writing-skill-bindings'
+import { loadWritingSkillBindings, type WritingSkillBindingsMap } from '../../services/agent/writing-skill-bindings'
 import { SkillSheetView } from '../settings/SkillSheetView'
 import { ErrorBoundary } from '../ErrorBoundary'
 import ArchFileViewer from '../editor/ArchFileViewer'
@@ -105,7 +104,7 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
   const sheet = useStageStore(s => s.sheet)
   const selectedSkillId = useStageStore(s => s.selectedSkillId)
   const projectSession = useMemo(() => projectSessionContextFromProject(project), [project])
-  const [skillBindings, setSkillBindings] = useState<Partial<Record<WritingSkillStage, string>>>({})
+  const [skillBindings, setSkillBindings] = useState<WritingSkillBindingsMap>({})
   useEffect(() => {
     if (!selectedSkillId || !projectSession) return
     let cancelled = false

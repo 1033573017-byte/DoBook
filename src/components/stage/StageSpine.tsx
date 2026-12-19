@@ -5,9 +5,9 @@ import { SECTION_NUMERALS, SECTION_ORDER } from './architecture/architecture-sec
 import { useLocaleStore } from '../../stores/locale-store'
 import { useProjectStore } from '../../stores/project-store'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
-import { WRITING_SKILL_STAGES, type WritingSkillStage } from '../../shared/writing-skills'
+import { WRITING_SKILL_STAGES } from '../../shared/writing-skills'
 import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
-import { loadWritingSkillBindings } from '../../services/agent/writing-skill-bindings'
+import { getStageSkillIds, loadWritingSkillBindings, type WritingSkillBindingsMap } from '../../services/agent/writing-skill-bindings'
 import { useStageStore } from '../../stores/navigation/stage-store'
 import { localizedSkillLabel, stageShortCopy } from '../settings/SkillSheetView'
 import type { ResourcePage, WorkStage } from '../../stores/navigation/navigation-intents'
@@ -77,7 +77,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const [activeArchSection, setActiveArchSection] = useState<ArchStepKey | null>(null)
   const [skillsExpanded, setSkillsExpanded] = useState(false)
   const [skills, setSkills] = useState<LoadedSkill[]>([])
-  const [skillBindings, setSkillBindings] = useState<Partial<Record<WritingSkillStage, string>>>({})
+  const [skillBindings, setSkillBindings] = useState<WritingSkillBindingsMap>({})
   const selectedSkillId = useStageStore(s => s.selectedSkillId)
   const clearSkill = () => useStageStore.setState({ selectedSkillId: null })
   const project = useProjectStore(s => s.currentProject)
@@ -109,12 +109,16 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
     void refreshSkills()
     const onUpdated = () => { void refreshSkills() }
     window.addEventListener('pagekin:skills-updated', onUpdated)
-    return () => window.removeEventListener('pagekin:skills-updated', onUpdated)
+    window.addEventListener('focus', onUpdated)
+    return () => {
+      window.removeEventListener('pagekin:skills-updated', onUpdated)
+      window.removeEventListener('focus', onUpdated)
+    }
   }, [refreshSkills])
 
   const sortedSkills = useMemo(() => {
     const stageIndex = (skillId: string): number => {
-      const idx = WRITING_SKILL_STAGES.findIndex(stage => skillBindings[stage] === skillId)
+      const idx = WRITING_SKILL_STAGES.findIndex(stage => getStageSkillIds(skillBindings, stage).includes(skillId))
       return idx === -1 ? WRITING_SKILL_STAGES.length : idx
     }
     return [...skills].sort((a, b) => {
@@ -126,7 +130,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   }, [skills, skillBindings, text])
 
   const enabledSkillCount = useMemo(
-    () => skills.filter(skill => WRITING_SKILL_STAGES.some(stage => skillBindings[stage] === skill.skillId)).length,
+    () => skills.filter(skill => WRITING_SKILL_STAGES.some(stage => getStageSkillIds(skillBindings, stage).includes(skill.skillId))).length,
     [skills, skillBindings],
   )
 
@@ -311,7 +315,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
               {sortedSkills.length === 0 ? (
                 <li className="stage-skills-empty">{text('暂无可用 Skill', 'No skills available', '利用可能な Skill はありません')}</li>
               ) : sortedSkills.map(skill => {
-                const activeStages = WRITING_SKILL_STAGES.filter(stage => skillBindings[stage] === skill.skillId)
+                const activeStages = WRITING_SKILL_STAGES.filter(stage => getStageSkillIds(skillBindings, stage).includes(skill.skillId))
                 const enabled = activeStages.length > 0
                 return (
                   <li key={skill.skillId}>
@@ -321,7 +325,10 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                       data-enabled={enabled ? 'true' : 'false'}
                       aria-current={selectedSkillId === skill.skillId && !settingsOpen ? 'page' : undefined}
                       title={localizedSkillLabel(skill, text)}
-                      onClick={() => useStageStore.setState({ selectedSkillId: skill.skillId })}
+                      onClick={() => {
+                        void refreshSkills()
+                        useStageStore.setState({ selectedSkillId: skill.skillId })
+                      }}
                     >
                       <span className="stage-skills-dot" data-enabled={enabled ? 'true' : 'false'} aria-hidden="true" />
                       <span className="stage-skills-name">{localizedSkillLabel(skill, text)}</span>

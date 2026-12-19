@@ -15,8 +15,10 @@ import { useProjectStore } from '../../stores/project-store'
 import { ipc } from '../../services/ipc-client'
 import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
 import {
+  getStageSkillIds,
   loadWritingSkillBindings,
-  saveWritingSkillBinding,
+  toggleWritingSkillBinding,
+  type WritingSkillBindingsMap,
 } from '../../services/agent/writing-skill-bindings'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -38,6 +40,7 @@ import {
   localizedSkillLabel,
   skillLabel,
   stageCopy,
+  stageShortCopy,
 } from './SkillSheetView'
 
 const LOCAL_SOURCE_COPY: Record<LocalWritingSkillSourceKind, readonly [string, string, string]> = {
@@ -45,7 +48,7 @@ const LOCAL_SOURCE_COPY: Record<LocalWritingSkillSourceKind, readonly [string, s
   file: ['本机文件', 'Local file', 'ローカルファイル'],
 }
 
-type Bindings = Partial<Record<WritingSkillStage, string>>
+type Bindings = WritingSkillBindingsMap
 
 type SkillCandidate =
   | { origin: 'github'; inspection: RemoteWritingSkillInspection }
@@ -235,18 +238,13 @@ export default function SkillSettings() {
     }
   }
 
-  const updateBinding = async (stage: WritingSkillStage, skillId: string) => {
+  const toggleBinding = async (stage: WritingSkillStage, skillId: string, enabled: boolean) => {
     if (!projectSession) return
     setBusy(true)
     setError(null)
     try {
-      await saveWritingSkillBinding(projectSession, stage, skillId || null)
-      setBindings(projectSession, previous => {
-        const next = { ...previous }
-        if (skillId) next[stage] = skillId
-        else delete next[stage]
-        return next
-      })
+      const next = await toggleWritingSkillBinding(projectSession, stage, skillId, enabled)
+      setBindings(projectSession, next)
       window.dispatchEvent(new CustomEvent('pagekin:skills-updated'))
     } catch (cause) {
       setError(displayedErrorMessage(currentInterfaceLocale(), cause))
@@ -268,7 +266,9 @@ export default function SkillSettings() {
       if (projectSession) {
         const { bindings: current } = await loadWritingSkillBindings(projectSession)
         for (const stage of WRITING_SKILL_STAGES) {
-          if (current[stage] === skill.skillId) await saveWritingSkillBinding(projectSession, stage, null)
+          if (getStageSkillIds(current, stage).includes(skill.skillId)) {
+            await toggleWritingSkillBinding(projectSession, stage, skill.skillId, false)
+          }
         }
       }
       const result = await ipc.invoke('skills:uninstall-user', skill.metadata.name)
@@ -367,27 +367,55 @@ export default function SkillSettings() {
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-3)]">
               {projectSession
-                ? text('每个阶段最多启用一个 Skill；工作流启动时会冻结当次内容。', 'Each stage uses at most one skill; its content is frozen when the workflow starts.', '各工程に割り当てられる Skill は1つまでです。実行開始時の内容をその回の実行が終わるまで使います。')
+                ? text('每个阶段支持同时叠加启用多个 Skill（通用 + 单书专属并行生效）；工作流启动时会冻结当次内容。', 'Multiple skills can be enabled per stage and merged together; content is frozen when the workflow starts.', '各工程に複数の Skill を同時割り当てできます。実行開始時の内容を結合して使います。')
                 : text('请先打开项目再绑定 Skill。', 'Open a project to bind skills.', 'プロジェクトを開いてから Skill を割り当ててください。')}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {WRITING_SKILL_STAGES.map(stage => (
-              <label key={stage} className="space-y-1 text-xs text-[var(--ink-2)]">
-                <span>{stageCopy(text, stage)}</span>
-                <NativeSelect className={SETTINGS_FIELD}
-                  value={bindings[stage] ?? ''}
-                  onChange={event => updateBinding(stage, event.target.value)}
-                  disabled={busy || !projectSession}
-                  aria-label={text(`${STAGE_COPY[stage][0]} Skill`, `${STAGE_COPY[stage][1]} skill`, `${STAGE_COPY[stage][2]} Skill`)}
-                >
-                  <option value="">{text('不启用', 'Disabled', '使用しない')}</option>
-                  {compatibleSkills.map(skill => (
-                    <option key={skill.skillId} value={skill.skillId}>{localizedSkillLabel(skill, text)}</option>
-                  ))}
-                </NativeSelect>
-              </label>
-            ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {WRITING_SKILL_STAGES.map(stage => {
+              const boundIds = getStageSkillIds(bindings, stage)
+              const unboundSkills = compatibleSkills.filter(skill => !boundIds.includes(skill.skillId))
+              return (
+                <div key={stage} className="space-y-2 rounded-[var(--radius-panel)] border border-[var(--rule)] bg-[var(--paper)] p-3 text-xs text-[var(--ink-2)]">
+                  <div className="font-medium text-[var(--ink)]">{stageCopy(text, stage)}</div>
+                  {boundIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {boundIds.map(id => {
+                        const matched = skills.find(skill => skill.skillId === id)
+                        const label = matched ? localizedSkillLabel(matched, text) : id
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            disabled={busy || !projectSession}
+                            onClick={() => { void toggleBinding(stage, id, false) }}
+                            className="inline-flex items-center gap-1 rounded-full border border-[var(--ok)]/35 bg-[var(--ok)]/10 px-2.5 py-0.5 text-[0.7rem] text-[var(--ok)] transition-colors hover:bg-[var(--ok)]/20"
+                            title={text('点击取消绑定', 'Click to unbind', 'クリックで解除')}
+                          >
+                            <span>{label}</span>
+                            <span aria-hidden="true">×</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <NativeSelect
+                    className={SETTINGS_FIELD}
+                    value=""
+                    onChange={event => {
+                      if (event.target.value) void toggleBinding(stage, event.target.value, true)
+                    }}
+                    disabled={busy || !projectSession || unboundSkills.length === 0}
+                    aria-label={text(`${STAGE_COPY[stage][0]} 添加 Skill`, `Add ${STAGE_COPY[stage][1]} skill`, `${STAGE_COPY[stage][2]} に Skill を追加`)}
+                  >
+                    <option value="">{unboundSkills.length > 0 ? text('+ 添加 Skill…', '+ Add skill…', '+ Skill を追加…') : text('已全部启用', 'All added', 'すべて追加済み')}</option>
+                    {unboundSkills.map(skill => (
+                      <option key={skill.skillId} value={skill.skillId}>{localizedSkillLabel(skill, text)}</option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              )
+            })}
           </div>
         </section>
 
@@ -400,7 +428,7 @@ export default function SkillSettings() {
               {text('暂无可用 Skill', 'No skills available', '利用できる Skill はありません。')}
             </div>
           ) : skills.map(skill => {
-            const activeStages = WRITING_SKILL_STAGES.filter(stage => bindings[stage] === skill.skillId)
+            const activeStages = WRITING_SKILL_STAGES.filter(stage => getStageSkillIds(bindings, stage).includes(skill.skillId))
             const damaged = skill.writingSkill.reasons.includes('bundle-damaged')
             let statusLabel = text('不兼容', 'Incompatible', '非対応')
             if (skill.writingSkill.compatible) statusLabel = text('兼容', 'Compatible', '対応')
@@ -445,6 +473,29 @@ export default function SkillSettings() {
                     <span>{text('大小', 'Size', 'サイズ')}: {formatBytes(skill.writingSkill.utf8Bytes)}</span>
                     <span>{text('启用阶段', 'Enabled stage', '使用する工程')}: {activeStages.length ? activeStages.map(stage => stageCopy(text, stage)).join(text('、', ', ', '、')) : text('未启用', 'None', '未使用')}</span>
                   </div>
+                  {skill.writingSkill.compatible && projectSession && (
+                    <div className="mt-2 flex flex-wrap gap-1.5" onClick={event => event.stopPropagation()}>
+                      {WRITING_SKILL_STAGES.map(stage => {
+                        const checked = activeStages.includes(stage)
+                        return (
+                          <button
+                            key={stage}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => { void toggleBinding(stage, skill.skillId, !checked) }}
+                            className={cn(
+                              'rounded-full border px-2 py-0.5 text-[0.68rem] transition-colors',
+                              checked
+                                ? 'border-[var(--ok)]/40 bg-[var(--ok)]/12 text-[var(--ok)]'
+                                : 'border-[var(--rule)] bg-[var(--sunken)]/50 text-[var(--ink-3)] hover:border-[var(--rule-strong)] hover:text-[var(--ink-2)]',
+                            )}
+                          >
+                            {checked ? '✓ ' : ''}{stageShortCopy(text, stage)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
                 {skill.source === 'user' && (
                   <Button

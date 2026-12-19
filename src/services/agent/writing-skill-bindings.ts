@@ -13,9 +13,11 @@ import { workflowMainProcessError } from '../workflows/workflow-project-session'
 import { authorError, resultFailure } from '../../i18n/app-errors'
 import { authorOwned, note } from '../../shared/failure'
 
+export type WritingSkillBindingsMap = Partial<Record<WritingSkillStage, string[]>>
+
 interface WritingSkillBindingFile {
   version: 1
-  bindings: Partial<Record<WritingSkillStage, string>>
+  bindings: WritingSkillBindingsMap
 }
 
 export interface FrozenWritingSkill {
@@ -30,7 +32,17 @@ export interface FrozenWritingSkill {
 
 export type FrozenWritingSkillSnapshot = Readonly<Partial<Record<WritingSkillStage, FrozenWritingSkill>>>
 
+const SKILL_ID_RE = /^(?:builtin|user|project):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const EMPTY_BINDINGS: WritingSkillBindingFile = { version: 1, bindings: {} }
+
+export function getStageSkillIds(
+  bindings: Partial<Record<WritingSkillStage, string | string[] | undefined>>,
+  stage: WritingSkillStage,
+): string[] {
+  const raw = bindings[stage]
+  if (!raw) return []
+  return Array.isArray(raw) ? raw : [raw]
+}
 
 function bindingPath(projectPath: string): string {
   return `${projectPath.replace(/[\\/]$/, '')}/${CANONICAL_PROJECT_DIRECTORY}/writing-skills.json`
@@ -41,20 +53,25 @@ function parseBindings(value: unknown): WritingSkillBindingFile {
     throw authorError(currentInterfaceLocale(), { note: note('写作 Skill 绑定文件已损坏', 'The writing Skill binding file is damaged.', '執筆スキルの割り当てファイルが壊れています。') })
   }
   const candidate = value as { version?: unknown; bindings?: unknown }
-  if (candidate.version !== 1 || !candidate.bindings || typeof candidate.bindings !== 'object') {
+  if (candidate.version !== 1 || !candidate.bindings || typeof candidate.bindings !== 'object' || Array.isArray(candidate.bindings)) {
     throw authorError(currentInterfaceLocale(), { note: note('写作 Skill 绑定文件已损坏', 'The writing Skill binding file is damaged.', '執筆スキルの割り当てファイルが壊れています。') })
   }
-  const bindings: Partial<Record<WritingSkillStage, string>> = {}
+  const bindings: WritingSkillBindingsMap = {}
   for (const stage of WRITING_SKILL_STAGES) {
-    const skillId = (candidate.bindings as Record<string, unknown>)[stage]
-    if (skillId === undefined) continue
-    if (
-      typeof skillId !== 'string'
-      || !/^(?:builtin|user|project):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(skillId)
-    ) {
+    const raw = (candidate.bindings as Record<string, unknown>)[stage]
+    if (raw === undefined) continue
+    const list = typeof raw === 'string' ? [raw] : Array.isArray(raw) ? raw : null
+    if (!list) {
       throw authorError(currentInterfaceLocale(), { note: note('写作 Skill 绑定无效：{stage}', 'Invalid writing Skill binding: {stage}', '{stage} の執筆スキルの割り当てが無効です。', { stage: authorOwned(stage) }) })
     }
-    bindings[stage] = skillId
+    const deduped: string[] = []
+    for (const skillId of list) {
+      if (typeof skillId !== 'string' || !SKILL_ID_RE.test(skillId)) {
+        throw authorError(currentInterfaceLocale(), { note: note('写作 Skill 绑定无效：{stage}', 'Invalid writing Skill binding: {stage}', '{stage} の執筆スキルの割り当てが無効です。', { stage: authorOwned(stage) }) })
+      }
+      if (!deduped.includes(skillId)) deduped.push(skillId)
+    }
+    if (deduped.length > 0) bindings[stage] = deduped
   }
   return { version: 1, bindings }
 }
@@ -106,28 +123,11 @@ function requireBoundSkill(skillId: string) {
   return skill
 }
 
-export async function saveWritingSkillBinding(
+async function writeBindingsFile(
   projectSession: ProjectSessionContext,
-  stage: WritingSkillStage,
-  skillId: string | null,
-  signal?: AbortSignal,
+  bindings: WritingSkillBindingsMap,
   markSideEffectStarted?: () => void,
 ): Promise<void> {
-  if (!WRITING_SKILL_STAGES.includes(stage)) throw new Error('Invalid writing skill stage')
-  if (skillId !== null) {
-    const skill = skillRegistry.getById(skillId)
-    if (skill && !skill.writingSkill.compatible) {
-      throw new Error('Incompatible writing skills cannot be bound to a workflow stage')
-    }
-    if (!/^(?:builtin|user|project):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(skillId)) {
-      throw new Error('Invalid writing skill identifier')
-    }
-  }
-  const current = await loadWritingSkillBindings(projectSession)
-  if (signal?.aborted) throw new Error('Writing skill binding was cancelled before commit')
-  const bindings = { ...current.bindings }
-  if (skillId) bindings[stage] = skillId
-  else delete bindings[stage]
   markSideEffectStarted?.()
   const result = await ipc.invokeWithProjectSession(
     projectSession,
@@ -142,25 +142,99 @@ export async function saveWritingSkillBinding(
   }
 }
 
+export async function saveWritingSkillBinding(
+  projectSession: ProjectSessionContext,
+  stage: WritingSkillStage,
+  skillId: string | null,
+  signal?: AbortSignal,
+  markSideEffectStarted?: () => void,
+): Promise<void> {
+  if (!WRITING_SKILL_STAGES.includes(stage)) throw new Error('Invalid writing skill stage')
+  if (skillId !== null) {
+    const skill = skillRegistry.getById(skillId)
+    if (skill && !skill.writingSkill.compatible) {
+      throw new Error('Incompatible writing skills cannot be bound to a workflow stage')
+    }
+    if (!SKILL_ID_RE.test(skillId)) {
+      throw new Error('Invalid writing skill identifier')
+    }
+  }
+  const current = await loadWritingSkillBindings(projectSession)
+  if (signal?.aborted) throw new Error('Writing skill binding was cancelled before commit')
+  const bindings: WritingSkillBindingsMap = { ...current.bindings }
+  if (skillId) bindings[stage] = [skillId]
+  else delete bindings[stage]
+  await writeBindingsFile(projectSession, bindings, markSideEffectStarted)
+}
+
+export async function toggleWritingSkillBinding(
+  projectSession: ProjectSessionContext,
+  stage: WritingSkillStage,
+  skillId: string,
+  enabled: boolean,
+  signal?: AbortSignal,
+  markSideEffectStarted?: () => void,
+): Promise<WritingSkillBindingsMap> {
+  if (!WRITING_SKILL_STAGES.includes(stage)) throw new Error('Invalid writing skill stage')
+  if (!SKILL_ID_RE.test(skillId)) {
+    throw new Error('Invalid writing skill identifier')
+  }
+  if (enabled) {
+    const skill = skillRegistry.getById(skillId)
+    if (skill && !skill.writingSkill.compatible) {
+      throw new Error('Incompatible writing skills cannot be bound to a workflow stage')
+    }
+  }
+  const current = await loadWritingSkillBindings(projectSession)
+  if (signal?.aborted) throw new Error('Writing skill binding was cancelled before commit')
+  const bindings: WritingSkillBindingsMap = { ...current.bindings }
+  const existing = bindings[stage] ?? []
+  const next = enabled
+    ? (existing.includes(skillId) ? existing : [...existing, skillId])
+    : existing.filter(id => id !== skillId)
+  if (next.length > 0) bindings[stage] = next
+  else delete bindings[stage]
+  await writeBindingsFile(projectSession, bindings, markSideEffectStarted)
+  return bindings
+}
+
+function buildFrozenStageSkill(
+  stage: WritingSkillStage,
+  skillIds: string[],
+  writingLanguage: WritingLanguage,
+): FrozenWritingSkill | null {
+  if (skillIds.length === 0) return null
+  const loaded = skillIds.map(id => {
+    const skill = requireBoundSkill(id)
+    const content = skill.localizedContent?.[writingLanguage] ?? skill.content
+    return { id, skill, content }
+  })
+  const first = loaded[0]
+  const content = loaded.length === 1
+    ? first.content
+    : loaded.map(item => item.content).join('\n\n---\n\n')
+  return Object.freeze({
+    skillId: loaded.length === 1 ? first.id : loaded.map(item => item.id).join('+'),
+    name: loaded.length === 1
+      ? (first.skill.metadata.displayName ?? first.skill.metadata.name)
+      : loaded.map(item => item.skill.metadata.displayName ?? item.skill.metadata.name).join(' + '),
+    stage,
+    source: first.skill.source,
+    writingLanguage,
+    content,
+    utf8Bytes: new TextEncoder().encode(content).byteLength,
+  })
+}
+
 export async function freezeWritingSkill(
   projectSession: ProjectSessionContext,
   stage: WritingSkillStage,
   writingLanguage: WritingLanguage,
 ): Promise<FrozenWritingSkill | null> {
   const { bindings } = await loadWritingSkillBindings(projectSession)
-  const skillId = bindings[stage]
-  if (!skillId) return null
-  const skill = requireBoundSkill(skillId)
-  const content = skill.localizedContent?.[writingLanguage] ?? skill.content
-  return Object.freeze({
-    skillId,
-    name: skill.metadata.displayName ?? skill.metadata.name,
-    stage,
-    source: skill.source,
-    writingLanguage,
-    content,
-    utf8Bytes: new TextEncoder().encode(content).byteLength,
-  })
+  const skillIds = bindings[stage]
+  if (!skillIds || skillIds.length === 0) return null
+  return buildFrozenStageSkill(stage, skillIds, writingLanguage)
 }
 
 export async function freezeWritingSkillsSnapshot(
@@ -171,19 +245,10 @@ export async function freezeWritingSkillsSnapshot(
   const { bindings } = await loadWritingSkillBindings(projectSession)
   const snapshot: Partial<Record<WritingSkillStage, FrozenWritingSkill>> = {}
   for (const stage of WRITING_SKILL_STAGES) {
-    const skillId = bindings[stage]
-    if (!skillId) continue
-    const skill = requireBoundSkill(skillId)
-    const content = skill.localizedContent?.[writingLanguage] ?? skill.content
-    snapshot[stage] = Object.freeze({
-      skillId,
-      name: skill.metadata.displayName ?? skill.metadata.name,
-      stage,
-      source: skill.source,
-      writingLanguage,
-      content,
-      utf8Bytes: new TextEncoder().encode(content).byteLength,
-    })
+    const skillIds = bindings[stage]
+    if (!skillIds || skillIds.length === 0) continue
+    const frozen = buildFrozenStageSkill(stage, skillIds, writingLanguage)
+    if (frozen) snapshot[stage] = frozen
   }
   return Object.freeze(snapshot)
 }

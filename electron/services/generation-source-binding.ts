@@ -535,29 +535,40 @@ export function buildGenerationSourceBinding(deps: GenerationSourceBindingDepend
         hash: string;
     }[] = [];
     for (const stage of input.skillStages) {
-        const id = bindings.bindings[stage];
-        if (id === undefined) {
+        const raw = bindings.bindings[stage];
+        const ids = raw === undefined ? [] : typeof raw === 'string' ? [raw] : Array.isArray(raw) ? raw : null;
+        if (ids === null)
+            fail('GENERATION_SKILL_ID_INVALID');
+        if (ids.length === 0) {
             skills.push({ stage, identity: 'unbound', hash: hash('') });
             continue;
         }
-        if (typeof id !== 'string' || !/^(builtin|user|project):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id))
-            fail('GENERATION_SKILL_ID_INVALID');
-        const [scope, name] = id.split(':');
-        if (name === '.' || name === '..')
-            fail('GENERATION_SKILL_ID_INVALID');
-        const text = scope === 'builtin' ? deps.readBuiltinSkill?.(name, facts.language) : observe(scope === 'project' ? deps.projectStorageRoot : deps.globalDataRoot, `skills/${name}/SKILL.md`)!.toString('utf8');
-        if (!text)
-            fail('GENERATION_SKILL_MISSING');
-        const bundle: InstalledWritingSkillBundle = scope === 'user'
-            ? readInstalledWritingSkillBundle(relative => observe(deps.globalDataRoot, `skills/${name}/${relative}`, true))
-            : { status: 'none' };
-        if (bundle.status === 'damaged')
-            fail('GENERATION_SKILL_BUNDLE_DAMAGED');
-        const inspected = inspectInstalledWritingSkill(text, bundle, name);
-        const bundled = bundle.status === 'intact' ? bundle.files.flatMap(file => [file.path, file.content]) : [];
-        if (scope !== 'builtin' && !inspected.compatible || !['bilingual', facts.language].includes(inspected.metadata.language))
-            fail('GENERATION_SKILL_INCOMPATIBLE');
-        skills.push({ stage, identity: id, hash: hash(bundled.length ? JSON.stringify([text, ...bundled]) : text) });
+        const perSkillPayloads: string[] = [];
+        for (const id of ids) {
+            if (typeof id !== 'string' || !/^(builtin|user|project):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id))
+                fail('GENERATION_SKILL_ID_INVALID');
+            const [scope, name] = id.split(':');
+            if (name === '.' || name === '..')
+                fail('GENERATION_SKILL_ID_INVALID');
+            const text = scope === 'builtin' ? deps.readBuiltinSkill?.(name, facts.language) : observe(scope === 'project' ? deps.projectStorageRoot : deps.globalDataRoot, `skills/${name}/SKILL.md`)!.toString('utf8');
+            if (!text)
+                fail('GENERATION_SKILL_MISSING');
+            const bundle: InstalledWritingSkillBundle = scope === 'user'
+                ? readInstalledWritingSkillBundle(relative => observe(deps.globalDataRoot, `skills/${name}/${relative}`, true))
+                : { status: 'none' };
+            if (bundle.status === 'damaged')
+                fail('GENERATION_SKILL_BUNDLE_DAMAGED');
+            const inspected = inspectInstalledWritingSkill(text, bundle, name);
+            const bundled = bundle.status === 'intact' ? bundle.files.flatMap(file => [file.path, file.content]) : [];
+            if (scope !== 'builtin' && !inspected.compatible || !['bilingual', facts.language].includes(inspected.metadata.language))
+                fail('GENERATION_SKILL_INCOMPATIBLE');
+            perSkillPayloads.push(bundled.length ? JSON.stringify([text, ...bundled]) : text);
+        }
+        skills.push({
+            stage,
+            identity: ids.length === 1 ? ids[0] : ids.join('+'),
+            hash: hash(perSkillPayloads.length === 1 ? perSkillPayloads[0] : JSON.stringify(perSkillPayloads)),
+        });
     }
     for (const file of observed) {
         const now = readFile(file.root, file.relative, true);
