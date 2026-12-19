@@ -1,5 +1,5 @@
 import type { LocalizedText } from '../../../i18n/core'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Ellipsis, Sparkles } from 'lucide-react'
 import { ARCH_STEP_NAMES, type ArchStepKey } from '../../../services/architecture-step-selection'
 import { useCharacterStore } from '../../../stores/character-store'
@@ -42,6 +42,23 @@ export default function StageArchitecture({ projectKey }: { projectKey: string }
   const filled = overview.loading ? null : SECTION_ORDER.filter(key => overview.confirmed[key]).length
   const cast = useCastSummary(projectKey)
   const [clearing, setClearing] = useState<{ key: ArchStepKey; session: ProjectSessionContext } | null>(null)
+  const [highlightedKey, setHighlightedKey] = useState<ArchStepKey | null>(null)
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ key?: ArchStepKey }>).detail
+      const key = detail?.key
+      if (!key) return
+      const el = document.getElementById(`arch-section-${key}`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        setHighlightedKey(key)
+        window.setTimeout(() => setHighlightedKey(prev => (prev === key ? null : prev)), 1400)
+      }
+    }
+    window.addEventListener('pagekin:arch-section-focus', handler)
+    return () => window.removeEventListener('pagekin:arch-section-focus', handler)
+  }, [])
 
   const total = SECTION_ORDER.length
   const action = mainAction(filled ?? 0, total)
@@ -123,21 +140,26 @@ export default function StageArchitecture({ projectKey }: { projectKey: string }
 
         <div className="arch-sections">
           {SECTION_ORDER.map(key => (
-            <ArchitectureSection
+            <div
               key={key}
-              sectionKey={key}
-              overview={overview}
-              badge={badges[key]}
-              summary={summary(key)}
-              onEdit={() => editSection(key)}
-              onGenerate={() => overview.openGenerateDialog([key])}
-              onClear={() => {
-                const session = captureProjectSession(useProjectStore.getState().currentProject)
-                if (session && isProjectSessionPath(session, projectKey)) setClearing({ key, session })
-              }}
-              onOpenCast={() => openCast(text)}
-              onReload={reload}
-            />
+              id={`arch-section-${key}`}
+              style={highlightedKey === key ? { borderRadius: 12, outline: '2px solid var(--accent)', outlineOffset: 3, transition: 'outline-color 0.25s ease' } : undefined}
+            >
+              <ArchitectureSection
+                sectionKey={key}
+                overview={overview}
+                badge={badges[key]}
+                summary={summary(key)}
+                onEdit={() => editSection(key)}
+                onGenerate={() => overview.openGenerateDialog([key])}
+                onClear={() => {
+                  const session = captureProjectSession(useProjectStore.getState().currentProject)
+                  if (session && isProjectSessionPath(session, projectKey)) setClearing({ key, session })
+                }}
+                onOpenCast={() => openCast(text)}
+                onReload={reload}
+              />
+            </div>
           ))}
         </div>
       </div>

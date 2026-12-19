@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { Check, CircleDashed, GitBranch, History, Library, Settings, Trash2, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronRight, CircleDashed, GitBranch, History, Library, Settings, Trash2, type LucideIcon } from 'lucide-react'
+import { ARCH_STEP_NAMES, type ArchStepKey } from '../../services/architecture-step-selection'
+import { SECTION_NUMERALS, SECTION_ORDER } from './architecture/architecture-sections'
 import { useLocaleStore } from '../../stores/locale-store'
 import type { ResourcePage, WorkStage } from '../../stores/navigation/navigation-intents'
 import { chapterLabel } from '../../shared/chapter-label'
@@ -64,9 +66,28 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const text = useLocaleStore(s => s.text)
   const currentStage = location?.kind === 'stage' ? location.stage : null
   const currentChapter = location?.kind === 'stage' ? location.chapter : undefined
+  const [archExpanded, setArchExpanded] = useState(() => currentStage === 'architecture')
+  const [activeArchSection, setActiveArchSection] = useState<ArchStepKey | null>(null)
   const currentRow = useRef<HTMLButtonElement>(null)
   const chapterList = useRef<HTMLOListElement>(null)
   const chapterListShown = currentStage === 'manuscript' && chapters.length > 0
+
+  useEffect(() => {
+    if (currentStage === 'architecture') setArchExpanded(true)
+  }, [currentStage])
+
+  const jumpToArchSection = (key: ArchStepKey) => {
+    setActiveArchSection(key)
+    setArchExpanded(true)
+    if (currentStage !== 'architecture') {
+      onStage('architecture')
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('pagekin:arch-section-focus', { detail: { key } }))
+      }, 120)
+    } else {
+      window.dispatchEvent(new CustomEvent('pagekin:arch-section-focus', { detail: { key } }))
+    }
+  }
 
   useEffect(() => {
     currentRow.current?.scrollIntoView({ block: 'nearest' })
@@ -98,11 +119,67 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
     <nav className="stage-spine" aria-label={text('创作流程', 'Writing flow', '執筆工程')}>
       <div className="stage-spine-label" aria-hidden="true">{text('创作流程', 'Writing flow', '執筆工程')}</div>
       <ol className="stage-stages">
-        {stages.map(status => row(status.stage, currentStage === status.stage, () => onStage(status.stage), <>
-          <StageMark progress={status.progress} />
-          <span className="stage-row-name">{text(...STAGE_NAMES[status.stage])}</span>
-          <span className="stage-row-meta">{stageMeta(status, text)}</span>
-        </>, { 'data-state': status.progress.state, 'data-stage': status.stage }))}
+        {stages.map(status => {
+          if (status.stage === 'architecture') {
+            const isCurrent = currentStage === 'architecture'
+            return (
+              <li key={status.stage} className="stage-arch-group">
+                <div className="stage-arch-row-wrap">
+                  <button
+                    type="button"
+                    className="stage-row stage-row--arch"
+                    aria-current={isCurrent ? 'page' : undefined}
+                    data-state={status.progress.state}
+                    data-stage={status.stage}
+                    onClick={() => {
+                      setArchExpanded(true)
+                      onStage(status.stage)
+                    }}
+                  >
+                    <StageMark progress={status.progress} />
+                    <span className="stage-row-name">{text(...STAGE_NAMES[status.stage])}</span>
+                    <span className="stage-row-meta">{stageMeta(status, text)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="stage-arch-toggle"
+                    aria-expanded={archExpanded}
+                    aria-label={archExpanded ? text('收起架构子项', 'Collapse architecture sections', '構成項目を折りたたむ') : text('展开架构子项', 'Expand architecture sections', '構成項目を展開')}
+                    onClick={() => setArchExpanded(prev => !prev)}
+                  >
+                    {archExpanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                  </button>
+                </div>
+                {archExpanded && (
+                  <ol className="stage-arch-sublist" aria-label={text('架构子项', 'Architecture sections', '構成の項目')}>
+                    {SECTION_ORDER.map(key => {
+                      const active = isCurrent && activeArchSection === key
+                      return (
+                        <li key={key}>
+                          <button
+                            type="button"
+                            className="stage-arch-subitem"
+                            aria-current={active ? 'true' : undefined}
+                            onClick={() => jumpToArchSection(key)}
+                          >
+                            <span className="stage-arch-subnum">{SECTION_NUMERALS[key]}</span>
+                            <span className="stage-arch-subname">{text(...ARCH_STEP_NAMES[key])}</span>
+                            <span className="stage-arch-subdot" aria-hidden="true" />
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </li>
+            )
+          }
+          return row(status.stage, currentStage === status.stage, () => onStage(status.stage), <>
+            <StageMark progress={status.progress} />
+            <span className="stage-row-name">{text(...STAGE_NAMES[status.stage])}</span>
+            <span className="stage-row-meta">{stageMeta(status, text)}</span>
+          </>, { 'data-state': status.progress.state, 'data-stage': status.stage })
+        })}
       </ol>
 
       {chapterListShown && (

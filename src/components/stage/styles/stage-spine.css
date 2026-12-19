@@ -116,6 +116,111 @@
   color: var(--rule-strong);
 }
 
+/* 架构手风琴子项 */
+.stage-arch-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-arch-row-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.stage-row--arch {
+  padding-right: 30px;
+}
+
+.stage-arch-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.stage-arch-toggle:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.stage-arch-sublist {
+  margin: 1px 0 4px 20px;
+  padding: 2px 0 2px 10px;
+  list-style: none;
+  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stage-arch-subitem {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 8px;
+  align-items: center;
+  column-gap: 6px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.stage-arch-subitem:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.stage-arch-subitem[aria-current='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 500;
+  box-shadow: 0 1px 2px var(--rule);
+}
+
+.stage-arch-subnum {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.stage-arch-subitem[aria-current='true'] .stage-arch-subnum {
+  color: var(--accent);
+}
+
+.stage-arch-subname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-arch-subdot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+  justify-self: center;
+  opacity: 0.7;
+}
+
 .stage-ring {
   flex: none;
   fill: none;

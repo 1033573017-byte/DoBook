@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Download, FileText, FolderOpen, Link2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { AlertTriangle, Check, ChevronRight, Copy, Download, FileText, FolderOpen, Link2, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react'
 import type { ProjectSessionContext } from '../../shared/ipc-channels'
 import { projectSessionContextFromProject, sameProjectSessionContext } from '../../shared/project-session-context'
 import {
@@ -208,7 +210,28 @@ export default function SkillSettings() {
   const [candidate, setCandidate] = useState<SkillCandidate | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [selectedSkill, setSelectedSkill] = useState<LoadedSkill | null>(null)
+  const [copied, setCopied] = useState(false)
   useUnsavedSettings(sourceUrl.trim() !== '' || candidate !== null)
+
+  useEffect(() => {
+    if (!selectedSkill) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedSkill(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedSkill])
+
+  const copySkillContent = async (skill: LoadedSkill) => {
+    try {
+      await navigator.clipboard.writeText(skill.content)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   const reload = async (session: ProjectSessionContext | null = projectSession) => {
     try {
@@ -459,7 +482,20 @@ export default function SkillSettings() {
             if (skill.writingSkill.compatible) statusLabel = text('兼容', 'Compatible', '対応')
             else if (damaged) statusLabel = text('已损坏', 'Damaged', '破損')
             return (
-              <div key={skill.skillId} className="flex items-start gap-3 rounded-[var(--radius-panel)] border border-[var(--rule)] bg-[var(--paper)] px-4 py-3">
+              <div
+                key={skill.skillId}
+                role="button"
+                tabIndex={0}
+                onClick={() => { setCopied(false); setSelectedSkill(skill) }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setCopied(false)
+                    setSelectedSkill(skill)
+                  }
+                }}
+                className="group flex cursor-pointer items-start gap-3 rounded-[var(--radius-panel)] border border-[var(--rule)] bg-[var(--paper)] px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--sunken)]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-[var(--ink)]">{localizedSkillLabel(skill, text)}</span>
@@ -468,6 +504,10 @@ export default function SkillSettings() {
                     </span>
                     <span className={`text-[0.68rem] ${skill.writingSkill.compatible ? 'text-[var(--ok)]' : 'text-[var(--warn)]'}`}>
                       {statusLabel}
+                    </span>
+                    <span className="ml-auto inline-flex items-center gap-0.5 text-[0.68rem] text-[var(--ink-3)] transition-colors group-hover:text-[var(--accent)]">
+                      {text('查看详情', 'Details', '詳細を見る')}
+                      <ChevronRight size={13} aria-hidden />
                     </span>
                   </div>
                   <p className="mt-1 text-xs leading-5 text-[var(--ink-3)]">{localizedSkillDescription(skill, text)}</p>
@@ -484,7 +524,13 @@ export default function SkillSettings() {
                   </div>
                 </div>
                 {skill.source === 'user' && (
-                  <Button variant="icon" size="sm" onClick={() => uninstall(skill)} disabled={busy} aria-label={text(`卸载 ${skillLabel(skill)}`, `Uninstall ${skillLabel(skill)}`, `${skillLabel(skill)}をアンインストール`)}>
+                  <Button
+                    variant="icon"
+                    size="sm"
+                    onClick={event => { event.stopPropagation(); void uninstall(skill) }}
+                    disabled={busy}
+                    aria-label={text(`卸载 ${skillLabel(skill)}`, `Uninstall ${skillLabel(skill)}`, `${skillLabel(skill)}をアンインストール`)}
+                  >
                     <Trash2 size={14} />
                   </Button>
                 )}
@@ -493,6 +539,104 @@ export default function SkillSettings() {
           })}
         </section>
       </ProjectSettingsLock>
+
+      {selectedSkill && (() => {
+        const activeStages = WRITING_SKILL_STAGES.filter(stage => bindings[stage] === selectedSkill.skillId)
+        const damaged = selectedSkill.writingSkill.reasons.includes('bundle-damaged')
+        const compatLabel = selectedSkill.writingSkill.compatible
+          ? text('兼容', 'Compatible', '対応')
+          : damaged
+            ? text('已损坏', 'Damaged', '破損')
+            : text('不兼容', 'Incompatible', '非対応')
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="skill-detail-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-6 backdrop-blur-[2px]"
+            onClick={() => setSelectedSkill(null)}
+          >
+            <div
+              className="flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--rule)] bg-[var(--paper)] shadow-2xl"
+              onClick={event => event.stopPropagation()}
+            >
+              <header className="border-b border-[var(--rule)] bg-[var(--sunken)]/40 px-6 py-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 id="skill-detail-modal-title" className="text-base font-semibold text-[var(--ink)]">
+                        {localizedSkillLabel(selectedSkill, text)}
+                      </h2>
+                      <span className="rounded-full border border-[var(--rule)] bg-[var(--paper)] px-2 py-0.5 text-[0.68rem] text-[var(--ink-2)]">
+                        {text(SOURCE_COPY[selectedSkill.source][0], SOURCE_COPY[selectedSkill.source][1], SOURCE_COPY[selectedSkill.source][2])}
+                      </span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[0.68rem] ${selectedSkill.writingSkill.compatible ? 'border-[var(--ok)]/30 bg-[var(--ok)]/10 text-[var(--ok)]' : 'border-[var(--warn)]/30 bg-[var(--warn)]/10 text-[var(--warn)]'}`}>
+                        {compatLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-mono text-[0.72rem] text-[var(--ink-3)]">{selectedSkill.metadata.name}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-2)]">
+                      <span>{text('版本', 'Version', 'バージョン')}: {selectedSkill.metadata.version ?? '—'}</span>
+                      <span>{text('语言', 'Language', '言語')}: {selectedSkill.writingSkill.metadata.language}</span>
+                      <span>{text('大小', 'Size', 'サイズ')}: {formatBytes(selectedSkill.writingSkill.utf8Bytes)}</span>
+                      <span>{text('启用阶段', 'Enabled stage', '使用する工程')}: {activeStages.length ? activeStages.map(stage => stageCopy(text, stage)).join(text('、', ', ', '、')) : text('未启用', 'None', '未使用')}</span>
+                    </div>
+                    {selectedSkill.filePath && (
+                      <p className="mt-1.5 break-all font-mono text-[0.68rem] text-[var(--ink-3)]" title={selectedSkill.filePath}>
+                        {selectedSkill.filePath}
+                      </p>
+                    )}
+                    {!selectedSkill.writingSkill.compatible && selectedSkill.writingSkill.reasons.length > 0 && (
+                      <p className="mt-2 rounded bg-[var(--warn)]/10 px-2.5 py-1.5 text-xs text-[var(--warn)]">
+                        {selectedSkill.writingSkill.reasons.map(reason => {
+                          const copy = REASON_COPY[reason]
+                          return copy ? text(copy[0], copy[1], copy[2]) : reason
+                        }).join(text('；', '; ', '、'))}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button variant="secondary" size="sm" onClick={() => { void copySkillContent(selectedSkill) }}>
+                      {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+                      {copied ? text('已复制', 'Copied', 'コピー済み') : text('复制全文', 'Copy all', '全文をコピー')}
+                    </Button>
+                    <Button variant="icon" size="sm" onClick={() => setSelectedSkill(null)} aria-label={text('关闭详情', 'Close details', '詳細を閉じる')}>
+                      <X size={16} />
+                    </Button>
+                  </div>
+                </div>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                <div className="prose-skill space-y-3 text-sm leading-7 text-[var(--ink)]">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      h1: ({ children }) => <h1 className="border-b border-[var(--rule)] pb-2 text-lg font-semibold text-[var(--ink)]">{children}</h1>,
+                      h2: ({ children }) => <h2 className="mt-5 text-[0.98rem] font-semibold text-[var(--ink)]">{children}</h2>,
+                      h3: ({ children }) => <h3 className="mt-4 text-sm font-semibold text-[var(--ink-2)]">{children}</h3>,
+                      p: ({ children }) => <p className="text-[0.88rem] leading-7 text-[var(--ink)]">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc space-y-1.5 pl-5 text-[0.88rem] leading-6 text-[var(--ink)]">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5 text-[0.88rem] leading-6 text-[var(--ink)]">{children}</ol>,
+                      li: ({ children }) => <li className="leading-6">{children}</li>,
+                      strong: ({ children }) => <strong className="font-semibold text-[var(--ink)]">{children}</strong>,
+                      code: ({ children, className }) => {
+                        const isBlock = Boolean(className)
+                        return isBlock
+                          ? <code className="block overflow-x-auto rounded-lg border border-[var(--rule)] bg-[var(--sunken)]/70 p-3 font-mono text-xs leading-6 text-[var(--ink)]">{children}</code>
+                          : <code className="rounded bg-[var(--sunken)] px-1.5 py-0.5 font-mono text-[0.8em] text-[var(--ink)]">{children}</code>
+                      },
+                      pre: ({ children }) => <pre className="my-2 overflow-x-auto">{children}</pre>,
+                      blockquote: ({ children }) => <blockquote className="border-l-2 border-[var(--accent)]/50 pl-3 text-[0.85rem] text-[var(--ink-2)]">{children}</blockquote>,
+                    }}
+                  >
+                    {selectedSkill.content}
+                  </ReactMarkdown>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
