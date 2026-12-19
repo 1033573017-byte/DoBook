@@ -32,13 +32,13 @@ import {
   REASON_COPY,
   SOURCE_COPY,
   STAGE_COPY,
-  SkillDetailModal,
+  SkillSheetView,
   formatBytes,
   localizedSkillDescription,
   localizedSkillLabel,
   skillLabel,
   stageCopy,
-} from './SkillDetailModal'
+} from './SkillSheetView'
 
 const LOCAL_SOURCE_COPY: Record<LocalWritingSkillSourceKind, readonly [string, string, string]> = {
   folder: ['本机文件夹', 'Local folder', 'ローカルフォルダー'],
@@ -283,6 +283,17 @@ export default function SkillSettings() {
 
   const compatibleSkills = skills.filter(skill => skill.writingSkill.compatible)
 
+  if (selectedSkill) {
+    return (
+      <SkillSheetView
+        skill={selectedSkill}
+        bindings={bindings}
+        embedded
+        onBack={() => setSelectedSkill(null)}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <section className="space-y-3" aria-labelledby="writing-skill-source-title">
@@ -451,12 +462,6 @@ export default function SkillSettings() {
           })}
         </section>
       </ProjectSettingsLock>
-
-      <SkillDetailModal
-        skill={selectedSkill}
-        bindings={bindings}
-        onClose={() => setSelectedSkill(null)}
-      />
     </div>
   )
 }

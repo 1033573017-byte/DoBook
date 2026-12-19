@@ -417,6 +417,12 @@
   color: var(--ink);
 }
 
+.stage-skills-subitem[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .stage-skills-dot {
   width: 6px;
   height: 6px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { useProjectStore } from '../../stores/project-store'
 import { useEditorStore, type EditorTab } from '../../stores/editor-store'
 import { useLayoutStore } from '../../stores/layout-store'
@@ -6,7 +6,11 @@ import { useLocaleStore } from '../../stores/locale-store'
 import { navigate } from '../../stores/navigation/navigation-intents'
 import { useStageStore } from '../../stores/navigation/stage-store'
 import type { ProjectData } from '../../shared/ipc-channels'
-import { sameProjectPathKey } from '../../shared/project-session-context'
+import { projectSessionContextFromProject, sameProjectPathKey } from '../../shared/project-session-context'
+import type { WritingSkillStage } from '../../shared/writing-skills'
+import { skillRegistry } from '../../services/agent/skill-registry'
+import { loadWritingSkillBindings } from '../../services/agent/writing-skill-bindings'
+import { SkillSheetView } from '../settings/SkillSheetView'
 import { ErrorBoundary } from '../ErrorBoundary'
 import ArchFileViewer from '../editor/ArchFileViewer'
 import { Button } from '../ui/Button'
@@ -99,6 +103,18 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
   const tabs = useEditorStore(s => s.tabs)
   const activeTabId = useEditorStore(s => s.activeTabId)
   const sheet = useStageStore(s => s.sheet)
+  const selectedSkillId = useStageStore(s => s.selectedSkillId)
+  const projectSession = useMemo(() => projectSessionContextFromProject(project), [project])
+  const [skillBindings, setSkillBindings] = useState<Partial<Record<WritingSkillStage, string>>>({})
+  useEffect(() => {
+    if (!selectedSkillId || !projectSession) return
+    let cancelled = false
+    void loadWritingSkillBindings(projectSession)
+      .then(loaded => { if (!cancelled) setSkillBindings(loaded.bindings) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [selectedSkillId, projectSession])
+  const selectedSkill = selectedSkillId ? skillRegistry.listAll().find(skill => skill.skillId === selectedSkillId) ?? null : null
   const tabDomId = (tabId: string) => `${STAGE_CONTENT_ID}-tab-${tabId.replace(/[^\w-]/g, '_')}`
   const closingTabId = useStageStore(s => s.closingTabId)
   const pending = tabs.find(tab => tab.id === closingTabId) ?? null
@@ -170,7 +186,20 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
           role={showTabs ? 'tabpanel' : undefined}
           aria-labelledby={showTabs && activeTab ? tabDomId(activeTab.id) : undefined}
         >
-          {activeTab
+          {selectedSkill && !settingsOpen
+            ? (
+              <ErrorBoundary key={`skill:${selectedSkill.skillId}`} fallbackLabel={text('Skill 页面渲染失败', 'Skill page failed to render', 'Skill ページを表示できませんでした')}>
+                <SkillSheetView
+                  skill={selectedSkill}
+                  bindings={skillBindings}
+                  onManageBindings={() => {
+                    useStageStore.setState({ selectedSkillId: null })
+                    navigate({ kind: 'settings', section: 'skills' })
+                  }}
+                />
+              </ErrorBoundary>
+            )
+            : activeTab
             ? (
               <ErrorBoundary key={activeTab.id} fallbackLabel={text('编辑区渲染失败', 'Editor failed to render', '編集画面を表示できませんでした')}>
                 <TabContent tab={activeTab} project={work} />

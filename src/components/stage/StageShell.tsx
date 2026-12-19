@@ -14,6 +14,8 @@ import ClearProjectDataDialog from '../dialogs/ClearProjectDataDialog'
 import { leaveSettingsThen, openProjectFolder } from '../settings/unsaved-settings'
 import type { MenuGroupSpec } from '../ui/Menu'
 import NewWorkDialog from './library/NewWorkDialog'
+import { skillRegistry } from '../../services/agent/skill-registry'
+import { localizedSkillLabel } from '../settings/SkillSheetView'
 import { SETTINGS_PAGES } from './settings/settings-pages'
 import { preloadStagePages } from './stage-pages'
 import StagePalette from './StagePalette'
@@ -81,6 +83,8 @@ export default function StageShell({ theme }: { theme: Theme }) {
 
   const settingsOpen = useLayoutStore(s => s.settingsOpen)
   const settingsSection = useLayoutStore(s => s.settingsSection)
+  const selectedSkillId = useStageStore(s => s.selectedSkillId)
+  const selectedSkill = selectedSkillId ? skillRegistry.listAll().find(skill => skill.skillId === selectedSkillId) ?? null : null
   const toggleFocus = useCallback(() => useStageStore.setState(state => ({ focus: !state.focus, palette: null })), [])
 
   const workMenu = useMemo<MenuGroupSpec[]>(() => [
@@ -139,10 +143,16 @@ export default function StageShell({ theme }: { theme: Theme }) {
   }, [view.stages, view.chapters, hasProject, library, text, toggleFocus, recentProjects])
 
   const settingsName = SETTINGS_PAGES.find(page => page.id === settingsSection)?.name
-  const crumbs = settingsOpen && settingsName ? [text('设置', 'Settings', '設定'), text(...settingsName)] : crumbsFor(view, library, activeName, text)
+  const crumbs = settingsOpen && settingsName
+    ? [text('设置', 'Settings', '設定'), text(...settingsName)]
+    : selectedSkill && !library
+      ? [text('写作 Skills', 'Writing Skills', '執筆 Skills'), localizedSkillLabel(selectedSkill, text)]
+      : crumbsFor(view, library, activeName, text)
   const focusChapter = view.location?.kind === 'stage' ? view.location.chapter : undefined
   const focusRow = view.chapters.find(row => row.number === focusChapter)
-  const focusTitle = focusRow ? { chapter: focusRow.number, title: focusRow.title || chapterLabel(focusRow.number, text) } : { title: activeName ?? '' }
+  const focusTitle = selectedSkill && !library && !settingsOpen
+    ? { title: localizedSkillLabel(selectedSkill, text) }
+    : focusRow ? { chapter: focusRow.number, title: focusRow.title || chapterLabel(focusRow.number, text) } : { title: activeName ?? '' }
 
   return (
     <div

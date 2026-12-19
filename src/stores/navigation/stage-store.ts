@@ -29,6 +29,7 @@ interface StageState {
   chapterFacts: { session: ProjectSessionContext; byDraft: Readonly<Record<number, ChapterFacts>> } | null
   spineFacts: ProjectSessionContext | null
   mergeChoices: Readonly<Record<string, MergeChoices>>
+  selectedSkillId: string | null
 }
 
 export interface MergeChoices {
@@ -49,4 +50,5 @@ export const useStageStore = create<StageState>()(() => ({
   chapterFacts: null,
   spineFacts: null,
   mergeChoices: {},
+  selectedSkillId: null,
 }))

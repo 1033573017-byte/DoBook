@@ -8,7 +8,8 @@ import { projectSessionContextFromProject } from '../../shared/project-session-c
 import { WRITING_SKILL_STAGES, type WritingSkillStage } from '../../shared/writing-skills'
 import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
 import { loadWritingSkillBindings } from '../../services/agent/writing-skill-bindings'
-import { SkillDetailModal, localizedSkillLabel, stageShortCopy } from '../settings/SkillDetailModal'
+import { useStageStore } from '../../stores/navigation/stage-store'
+import { localizedSkillLabel, stageShortCopy } from '../settings/SkillSheetView'
 import type { ResourcePage, WorkStage } from '../../stores/navigation/navigation-intents'
 import { chapterLabel } from '../../shared/chapter-label'
 import type { ChapterRow, StageLocation, StageProgress, StageStatus } from '../../stores/navigation/stage-progress'
@@ -77,7 +78,8 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const [skillsExpanded, setSkillsExpanded] = useState(false)
   const [skills, setSkills] = useState<LoadedSkill[]>([])
   const [skillBindings, setSkillBindings] = useState<Partial<Record<WritingSkillStage, string>>>({})
-  const [selectedSkill, setSelectedSkill] = useState<LoadedSkill | null>(null)
+  const selectedSkillId = useStageStore(s => s.selectedSkillId)
+  const clearSkill = () => useStageStore.setState({ selectedSkillId: null })
   const project = useProjectStore(s => s.currentProject)
   const projectSession = useMemo(() => projectSessionContextFromProject(project), [project])
   const currentRow = useRef<HTMLButtonElement>(null)
@@ -136,6 +138,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
     setActiveArchSection(key)
     setArchExpanded(true)
     if (currentStage !== 'architecture') {
+      clearSkill()
       onStage('architecture')
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent('pagekin:arch-section-focus', { detail: { key } }))
@@ -165,7 +168,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
 
   const row = (key: string, current: boolean, onClick: () => void, children: ReactNode, attributes: Record<string, string> = {}) => (
     <li key={key}>
-      <button type="button" className="stage-row" aria-current={current ? 'page' : undefined} onClick={onClick} {...attributes}>
+      <button type="button" className="stage-row" aria-current={current && !selectedSkillId ? 'page' : undefined} onClick={() => { clearSkill(); onClick() }} {...attributes}>
         {children}
       </button>
     </li>
@@ -184,10 +187,11 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                   <button
                     type="button"
                     className="stage-row stage-row--arch"
-                    aria-current={isCurrent ? 'page' : undefined}
+                    aria-current={isCurrent && !selectedSkillId ? 'page' : undefined}
                     data-state={status.progress.state}
                     data-stage={status.stage}
                     onClick={() => {
+                      clearSkill()
                       setArchExpanded(true)
                       onStage(status.stage)
                     }}
@@ -249,8 +253,8 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                   type="button"
                   className="stage-chapter"
                   data-phase={chapter.phase}
-                  aria-current={current ? 'page' : undefined}
-                  onClick={() => onChapter(chapter.number)}
+                  aria-current={current && !selectedSkillId ? 'page' : undefined}
+                  onClick={() => { clearSkill(); onChapter(chapter.number) }}
                 >
                   <span className="stage-chapter-no">{chapter.number}</span>
                   <span className="stage-chapter-title">{chapter.title || chapterLabel(chapter.number, text)}</span>
@@ -315,8 +319,9 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                       type="button"
                       className="stage-skills-subitem"
                       data-enabled={enabled ? 'true' : 'false'}
+                      aria-current={selectedSkillId === skill.skillId && !settingsOpen ? 'page' : undefined}
                       title={localizedSkillLabel(skill, text)}
-                      onClick={() => setSelectedSkill(skill)}
+                      onClick={() => useStageStore.setState({ selectedSkillId: skill.skillId })}
                     >
                       <span className="stage-skills-dot" data-enabled={enabled ? 'true' : 'false'} aria-hidden="true" />
                       <span className="stage-skills-name">{localizedSkillLabel(skill, text)}</span>
@@ -333,7 +338,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                 <button
                   type="button"
                   className="stage-skills-manage"
-                  onClick={onSettings}
+                  onClick={() => { clearSkill(); onSettings() }}
                 >
                   <span>{text('管理绑定', 'Manage bindings', '割り当てを管理')}</span>
                   <ChevronRight size={12} aria-hidden="true" />
@@ -346,17 +351,11 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
 
       <div className="stage-spine-foot">
         <SpinePrompt stages={stages} />
-        <button type="button" className="stage-row" aria-current={settingsOpen ? 'page' : undefined} onClick={onSettings}>
+        <button type="button" className="stage-row" aria-current={settingsOpen ? 'page' : undefined} onClick={() => { clearSkill(); onSettings() }}>
           <Settings className="stage-row-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="stage-row-label">{text('设置', 'Settings', '設定')}</span>
         </button>
       </div>
-
-      <SkillDetailModal
-        skill={selectedSkill}
-        bindings={skillBindings}
-        onClose={() => setSelectedSkill(null)}
-      />
     </nav>
   )
 }
