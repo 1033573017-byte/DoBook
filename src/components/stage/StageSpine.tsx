@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight, CircleDashed, GitBranch, History, Library, Settings, Trash2, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronRight, CircleDashed, GitBranch, History, Library, Settings, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import { ARCH_STEP_NAMES, type ArchStepKey } from '../../services/architecture-step-selection'
 import { SECTION_NUMERALS, SECTION_ORDER } from './architecture/architecture-sections'
 import { useLocaleStore } from '../../stores/locale-store'
+import { useProjectStore } from '../../stores/project-store'
+import { projectSessionContextFromProject } from '../../shared/project-session-context'
+import { WRITING_SKILL_STAGES, type WritingSkillStage } from '../../shared/writing-skills'
+import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
+import { loadWritingSkillBindings } from '../../services/agent/writing-skill-bindings'
+import { SkillDetailModal, localizedSkillLabel, stageShortCopy } from '../settings/SkillDetailModal'
 import type { ResourcePage, WorkStage } from '../../stores/navigation/navigation-intents'
 import { chapterLabel } from '../../shared/chapter-label'
 import type { ChapterRow, StageLocation, StageProgress, StageStatus } from '../../stores/navigation/stage-progress'
@@ -68,9 +74,59 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const currentChapter = location?.kind === 'stage' ? location.chapter : undefined
   const [archExpanded, setArchExpanded] = useState(() => currentStage === 'architecture')
   const [activeArchSection, setActiveArchSection] = useState<ArchStepKey | null>(null)
+  const [skillsExpanded, setSkillsExpanded] = useState(false)
+  const [skills, setSkills] = useState<LoadedSkill[]>([])
+  const [skillBindings, setSkillBindings] = useState<Partial<Record<WritingSkillStage, string>>>({})
+  const [selectedSkill, setSelectedSkill] = useState<LoadedSkill | null>(null)
+  const project = useProjectStore(s => s.currentProject)
+  const projectSession = useMemo(() => projectSessionContextFromProject(project), [project])
   const currentRow = useRef<HTMLButtonElement>(null)
   const chapterList = useRef<HTMLOListElement>(null)
   const chapterListShown = currentStage === 'manuscript' && chapters.length > 0
+
+  const refreshSkills = useCallback(async () => {
+    try {
+      await skillRegistry.loadAll()
+      setSkills(skillRegistry.listAll())
+    } catch {
+      setSkills(skillRegistry.listAll())
+    }
+    if (!projectSession) {
+      setSkillBindings({})
+      return
+    }
+    try {
+      const loaded = await loadWritingSkillBindings(projectSession)
+      setSkillBindings(loaded.bindings)
+    } catch {
+      // keep existing bindings on transient error
+    }
+  }, [projectSession])
+
+  useEffect(() => {
+    void refreshSkills()
+    const onUpdated = () => { void refreshSkills() }
+    window.addEventListener('pagekin:skills-updated', onUpdated)
+    return () => window.removeEventListener('pagekin:skills-updated', onUpdated)
+  }, [refreshSkills])
+
+  const sortedSkills = useMemo(() => {
+    const stageIndex = (skillId: string): number => {
+      const idx = WRITING_SKILL_STAGES.findIndex(stage => skillBindings[stage] === skillId)
+      return idx === -1 ? WRITING_SKILL_STAGES.length : idx
+    }
+    return [...skills].sort((a, b) => {
+      const ai = stageIndex(a.skillId)
+      const bi = stageIndex(b.skillId)
+      if (ai !== bi) return ai - bi
+      return localizedSkillLabel(a, text).localeCompare(localizedSkillLabel(b, text), 'zh-CN')
+    })
+  }, [skills, skillBindings, text])
+
+  const enabledSkillCount = useMemo(
+    () => skills.filter(skill => WRITING_SKILL_STAGES.some(stage => skillBindings[stage] === skill.skillId)).length,
+    [skills, skillBindings],
+  )
 
   useEffect(() => {
     if (currentStage === 'architecture') setArchExpanded(true)
@@ -224,6 +280,68 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
             <span className="stage-row-label">{text(...RESOURCE_NAMES[page])}</span>
           </>, { 'data-resource': page })
         })}
+        <li className="stage-skills-group">
+          <button
+            type="button"
+            className="stage-row stage-row--skills"
+            aria-expanded={skillsExpanded}
+            onClick={() => {
+              setSkillsExpanded(prev => {
+                const next = !prev
+                if (next) void refreshSkills()
+                return next
+              })
+            }}
+          >
+            <Sparkles className="stage-row-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="stage-row-label">{text('写作 Skills', 'Writing Skills', '執筆 Skills')}</span>
+            <span className="stage-skills-meta">
+              <span className="stage-row-meta">{skills.length > 0 ? `${enabledSkillCount} / ${skills.length}` : '0'}</span>
+              <span className="stage-chevron" aria-hidden="true">
+                {skillsExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              </span>
+            </span>
+          </button>
+          {skillsExpanded && (
+            <ul className="stage-skills-sublist" aria-label={text('全部写作 Skills', 'All writing skills', 'すべての執筆 Skills')}>
+              {sortedSkills.length === 0 ? (
+                <li className="stage-skills-empty">{text('暂无可用 Skill', 'No skills available', '利用可能な Skill はありません')}</li>
+              ) : sortedSkills.map(skill => {
+                const activeStages = WRITING_SKILL_STAGES.filter(stage => skillBindings[stage] === skill.skillId)
+                const enabled = activeStages.length > 0
+                return (
+                  <li key={skill.skillId}>
+                    <button
+                      type="button"
+                      className="stage-skills-subitem"
+                      data-enabled={enabled ? 'true' : 'false'}
+                      title={localizedSkillLabel(skill, text)}
+                      onClick={() => setSelectedSkill(skill)}
+                    >
+                      <span className="stage-skills-dot" data-enabled={enabled ? 'true' : 'false'} aria-hidden="true" />
+                      <span className="stage-skills-name">{localizedSkillLabel(skill, text)}</span>
+                      {enabled && (
+                        <span className="stage-skills-tag">
+                          {activeStages.map(stage => stageShortCopy(text, stage)).join('·')}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+              <li>
+                <button
+                  type="button"
+                  className="stage-skills-manage"
+                  onClick={onSettings}
+                >
+                  <span>{text('管理绑定', 'Manage bindings', '割り当てを管理')}</span>
+                  <ChevronRight size={12} aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
+          )}
+        </li>
       </ul>
 
       <div className="stage-spine-foot">
@@ -233,6 +351,12 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
           <span className="stage-row-label">{text('设置', 'Settings', '設定')}</span>
         </button>
       </div>
+
+      <SkillDetailModal
+        skill={selectedSkill}
+        bindings={skillBindings}
+        onClose={() => setSelectedSkill(null)}
+      />
     </nav>
   )
 }

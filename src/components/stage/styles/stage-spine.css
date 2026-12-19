@@ -130,19 +130,22 @@
 }
 
 .stage-row--arch {
-  padding-right: 30px;
+  padding-right: 36px;
 }
 
 .stage-arch-toggle {
   position: absolute;
-  right: 4px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   width: 22px;
   height: 22px;
+  padding: 0;
   display: grid;
   place-items: center;
   border: 0;
+  outline: none;
+  box-shadow: none;
   border-radius: 6px;
   background: transparent;
   color: var(--ink-3);
@@ -153,6 +156,10 @@
 .stage-arch-toggle:hover {
   background: var(--sunken);
   color: var(--ink);
+}
+
+.stage-arch-toggle:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .stage-arch-sublist {
@@ -348,4 +355,119 @@
   height: 6px;
   border-radius: 50%;
   background: var(--ok);
+}
+
+/* 作品资料 · 写作 Skills 展开列表 */
+.stage-skills-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-skills-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+}
+
+.stage-skills-sublist {
+  margin: 1px 0 4px 18px;
+  padding: 2px 0 2px 10px;
+  list-style: none;
+  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.stage-skills-subitem {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 7px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.stage-skills-subitem[data-enabled='true'] {
+  color: var(--ink);
+}
+
+.stage-skills-subitem:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.stage-skills-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rule-strong);
+  justify-self: center;
+}
+
+.stage-skills-dot[data-enabled='true'] {
+  background: var(--ok);
+}
+
+.stage-skills-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-skills-tag {
+  font-size: 10.5px;
+  line-height: 1.2;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.stage-skills-empty {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.stage-skills-manage {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.stage-skills-manage:hover {
+  background: var(--sunken);
+  color: var(--accent);
 }
