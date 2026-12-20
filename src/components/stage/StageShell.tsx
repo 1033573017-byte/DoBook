@@ -39,7 +39,11 @@ function crumbsFor(view: StageView, library: boolean, activeName: string | undef
   if (!location) return []
   if (location.kind === 'resource') return [text('作品资料', 'Reference', '作品の資料'), text(...RESOURCE_NAMES[location.page])]
   const stage = text(...STAGE_NAMES[location.stage])
-  if (location.stage === 'manuscript' && location.chapter !== undefined) return [stage, chapterLabel(location.chapter, text)]
+  if (location.stage === 'manuscript' && location.chapter !== undefined) {
+    const row = view.chapters.find(candidate => candidate.number === location.chapter)
+    const label = chapterLabel(location.chapter, text)
+    return [stage, row?.title ? `${label} · ${row.title}` : label]
+  }
   if (location.stage === 'architecture' && activeName && activeName !== stage) return [stage, activeName]
   return [stage]
 }

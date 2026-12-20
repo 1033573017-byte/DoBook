@@ -739,4 +739,31 @@ describe('ModelDiscoveryService', () => {
     expect(requestCount).toBe(0)
     expect(JSON.stringify(result)).not.toContain(credential)
   })
+
+  it.each([
+    ['https://aiplatform.googleapis.com/v1/publishers/google', 'https://aiplatform.googleapis.com/v1/publishers/google/models'],
+    ['https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google', 'https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models'],
+    ['https://aiplatform.googleapis.com/v1/publishers/google/models', 'https://aiplatform.googleapis.com/v1/publishers/google/models'],
+    ['https://aiplatform.googleapis.com', 'https://aiplatform.googleapis.com/v1/publishers/google/models'],
+    ['https://aiplatform.googleapis.com/v1', 'https://aiplatform.googleapis.com/v1/publishers/google/models'],
+    ['https://generativelanguage.googleapis.com', 'https://generativelanguage.googleapis.com/v1beta/models'],
+    ['https://generativelanguage.googleapis.com/v1beta', 'https://generativelanguage.googleapis.com/v1beta/models'],
+    ['https://proxy.example.test', 'https://proxy.example.test/v1beta/models'],
+    ['https://proxy.example.test/v1beta', 'https://proxy.example.test/v1beta/models'],
+    ['https://proxy.example.test/v1', 'https://proxy.example.test/v1/models'],
+  ] as const)('resolves Gemini discovery URL for %s without mis-inserting /v1beta', async (baseUrl, expectedUrl) => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) })
+    const result = await new ModelDiscoveryService({ fetchImpl }).discoverModels(profile({
+      provider: 'gemini',
+      protocol: 'gemini',
+      apiKey: 'vertex-discovery-key',
+      baseUrl,
+    }))
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    const [requestUrl, init] = fetchImpl.mock.calls[0] as [string, RequestInit]
+    expect(requestUrl).toBe(expectedUrl)
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('vertex-discovery-key')
+    expect(result).toEqual({ success: false, reason: 'unsupported' })
+  })
 })

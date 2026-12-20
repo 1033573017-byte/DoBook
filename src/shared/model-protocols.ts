@@ -50,3 +50,41 @@ export function responsesApiUrl(baseUrl: string, resource: 'responses' | 'models
   url.pathname = `${url.pathname.replace(/\/$/u, '')}/${resource}`
   return url
 }
+
+export function isVertexAiEndpoint(baseUrl: string): boolean {
+  return baseUrl.trim().toLowerCase().includes('aiplatform.googleapis.com')
+}
+
+function appendGeminiModelsPath(prefix: string, path: string, vertex: boolean): string {
+  if (/\/models$/iu.test(path)) return prefix
+  if (/\/publishers\/google$/iu.test(path)) return `${prefix}/models`
+  if (vertex) {
+    if (/\/v1(?:beta1)?(?:\/|$)/iu.test(path)) return `${prefix}/publishers/google/models`
+    return `${prefix}/v1/publishers/google/models`
+  }
+  if (/\/v1(?:beta|alpha)?$/iu.test(path)) return `${prefix}/models`
+  return `${prefix}/v1beta/models`
+}
+
+export function resolveGeminiModelsBaseUrl(baseUrl: string): string {
+  const normalized = baseUrl.trim().replace(/\/+$/u, '')
+  const vertex = isVertexAiEndpoint(normalized)
+  try {
+    const parsed = new URL(normalized)
+    const cleanPath = parsed.pathname.replace(/\/+$/u, '')
+    return appendGeminiModelsPath(`${parsed.origin}${cleanPath}`, cleanPath, vertex)
+  } catch {
+    return appendGeminiModelsPath(normalized, normalized, vertex)
+  }
+}
+
+export function resolveGeminiActionUrl(
+  baseUrl: string,
+  modelName: string,
+  action: 'generateContent' | 'streamGenerateContent' | 'batchEmbedContents',
+): string {
+  const modelsBase = resolveGeminiModelsBaseUrl(baseUrl)
+  const normalizedModel = modelName.trim().replace(/^models\//iu, '')
+  const suffix = action === 'streamGenerateContent' ? `${action}?alt=sse` : action
+  return `${modelsBase}/${normalizedModel}:${suffix}`
+}

@@ -456,3 +456,154 @@ describe('Gemini thinking token usage', () => {
     expect(response.usage).toEqual({ promptTokens: 20, completionTokens: 60, totalTokens: 80 })
   })
 })
+
+describe('GeminiProvider endpoint URL resolution (Vertex AI, AI Studio, custom proxy)', () => {
+  const cases = [
+    {
+      label: 'Vertex global /v1/publishers/google',
+      baseUrl: 'https://aiplatform.googleapis.com/v1/publishers/google',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex global /v1/publishers/google with trailing slash and uppercase host',
+      baseUrl: 'https://AIPLATFORM.GOOGLEAPIS.COM/v1/publishers/google/',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex global /v1beta1/publishers/google',
+      baseUrl: 'https://aiplatform.googleapis.com/v1beta1/publishers/google',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1beta1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex regional endpoint with /publishers/google',
+      baseUrl: 'https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-2.5-flash',
+    },
+    {
+      label: 'Vertex endpoint ending with /models',
+      baseUrl: 'https://aiplatform.googleapis.com/v1/publishers/google/models/',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex regional endpoint ending with /models',
+      baseUrl: 'https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex bare global domain',
+      baseUrl: 'https://aiplatform.googleapis.com',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex bare regional domain',
+      baseUrl: 'https://us-central1-aiplatform.googleapis.com',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://us-central1-aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex /v1 without /publishers/google',
+      baseUrl: 'https://aiplatform.googleapis.com/v1',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'Vertex /v1beta1 without /publishers/google',
+      baseUrl: 'https://aiplatform.googleapis.com/v1beta1/',
+      modelName: 'gemini-2.5-pro',
+      expectedBase: 'https://aiplatform.googleapis.com/v1beta1/publishers/google/models/gemini-2.5-pro',
+    },
+    {
+      label: 'AI Studio standard bare baseUrl',
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash',
+    },
+    {
+      label: 'AI Studio with /v1beta suffix',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash',
+    },
+    {
+      label: 'Custom proxy bare baseUrl',
+      baseUrl: 'https://proxy.example.test',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://proxy.example.test/v1beta/models/gemini-2.5-flash',
+    },
+    {
+      label: 'Custom proxy with /v1beta suffix',
+      baseUrl: 'https://proxy.example.test/v1beta',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://proxy.example.test/v1beta/models/gemini-2.5-flash',
+    },
+    {
+      label: 'Custom proxy with /v1 suffix',
+      baseUrl: 'https://proxy.example.test/v1',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://proxy.example.test/v1/models/gemini-2.5-flash',
+    },
+    {
+      label: 'Custom proxy with subpath and /v1 suffix',
+      baseUrl: 'https://proxy.example.test/gemini/v1/',
+      modelName: 'gemini-2.5-flash',
+      expectedBase: 'https://proxy.example.test/gemini/v1/models/gemini-2.5-flash',
+    },
+  ] as const
+
+  it.each(cases)('resolves generateContent and streamGenerateContent URLs for $label', async ({ baseUrl, modelName, expectedBase }) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        body: { getReader: () => sseReader('data: {"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}\n') },
+      })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const targetModel: ModelProfile = {
+      ...model,
+      baseUrl,
+      modelName,
+      apiKey: 'vertex-secret-key',
+    }
+    const provider = new GeminiProvider()
+
+    const response = await provider.generate(targetModel, [{ role: 'user', content: 'hi' }], { temperature: 0.2, maxTokens: 64 })
+    expect(response.success).toBe(true)
+
+    const onDone = vi.fn()
+    await provider.generateStream(targetModel, [{ role: 'user', content: 'hi' }], {
+      temperature: 0.2,
+      maxTokens: 64,
+      signal: new AbortController().signal,
+      onChunk: vi.fn(),
+      onDone,
+      onError: vi.fn(),
+    })
+    expect(onDone).toHaveBeenCalledWith('ok', undefined, 'stop')
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [generateUrl, generateInit] = fetchMock.mock.calls[0] as [string, RequestInit]
+    const [streamUrl, streamInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+
+    expect(generateUrl).toBe(`${expectedBase}:generateContent`)
+    expect(streamUrl).toBe(`${expectedBase}:streamGenerateContent?alt=sse`)
+    expect(generateUrl).not.toContain('key=')
+    expect(streamUrl).not.toContain('key=')
+    if (baseUrl.toLowerCase().includes('aiplatform.googleapis.com')) {
+      expect(generateUrl).not.toContain('/v1beta/')
+      expect(streamUrl).not.toContain('/v1beta/')
+    }
+    expect((generateInit.headers as Record<string, string>)['x-goog-api-key']).toBe('vertex-secret-key')
+    expect((streamInit.headers as Record<string, string>)['x-goog-api-key']).toBe('vertex-secret-key')
+  })
+})

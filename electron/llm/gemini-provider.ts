@@ -1,5 +1,6 @@
 import { InBandReasoningStream, ILLMProvider, LLMGenerateOptions, LLMResponse, LLMStreamOptions } from './provider.interface'
 import type { LLMFinishReason, ModelProfile, TokenUsage } from '../../src/shared/ipc-channels'
+import { resolveGeminiActionUrl } from '../../src/shared/model-protocols'
 import { VisibleStreamFilter } from './visible-stream'
 import { StreamTransportDiagnostics } from './transport-diagnostics'
 import { providerFailureCode } from './provider-context-length'
@@ -87,8 +88,7 @@ export class GeminiProvider implements ILLMProvider {
     return { contents, systemInstruction }
   }
   async generate(model: ModelProfile, messages: Array<{ role: string; content: string }>, opts: LLMGenerateOptions): Promise<LLMResponse> {
-    const baseUrl = model.baseUrl.replace(/\/$/, '')
-    const url = `${baseUrl}/v1beta/models/${model.modelName}:generateContent`
+    const url = resolveGeminiActionUrl(model.baseUrl, model.modelName, 'generateContent')
 
     const { contents, systemInstruction } = this.toGeminiContents(messages)
 
@@ -161,8 +161,7 @@ export class GeminiProvider implements ILLMProvider {
     const inBandReasoning = new InBandReasoningStream(reasoning)
     let visibleUsage: TokenUsage | undefined
     try {
-      const baseUrl = model.baseUrl.replace(/\/$/, '')
-      const url = `${baseUrl}/v1beta/models/${model.modelName}:streamGenerateContent?alt=sse`
+      const url = resolveGeminiActionUrl(model.baseUrl, model.modelName, 'streamGenerateContent')
 
       const { contents, systemInstruction } = this.toGeminiContents(messages)
 

@@ -5,7 +5,7 @@ import type {
   ModelDiscoveryResult,
 } from '../../src/shared/ipc-channels'
 import { isLocalModelEndpoint } from '../../src/shared/provider-presets'
-import { modelProtocolTraits, responsesApiUrl } from '../../src/shared/model-protocols'
+import { modelProtocolTraits, resolveGeminiModelsBaseUrl, responsesApiUrl } from '../../src/shared/model-protocols'
 import { failedAtProxy } from '../network-proxy'
 
 interface ModelDiscoveryServiceDependencies {
@@ -54,16 +54,7 @@ function resolveOpenAIModelsUrl(protocol: unknown, baseUrl: string): string {
 }
 
 function resolveGeminiModelsUrl(baseUrl: string): string {
-  const endpoint = new URL(baseUrl.trim())
-  const configuredPath = endpoint.pathname.replace(/\/+$/u, '')
-
-  if (configuredPath.endsWith('/v1beta/models')) {
-    endpoint.pathname = configuredPath
-  } else if (configuredPath.endsWith('/v1beta')) {
-    endpoint.pathname = `${configuredPath}/models`
-  } else {
-    endpoint.pathname = `${configuredPath}/v1beta/models`
-  }
+  const endpoint = new URL(resolveGeminiModelsBaseUrl(baseUrl))
   endpoint.search = ''
   endpoint.hash = ''
   endpoint.username = ''

@@ -9,4 +9,4 @@ export const APP_BRAND = {
   assistantName: 'AI 写作助手',
 } as const
 
-export const APP_ID = 'com.ai-novel-writer.app'
+export const APP_ID = 'com.dobook.app'
