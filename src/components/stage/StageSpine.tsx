@@ -3,8 +3,13 @@ import { Check, ChevronDown, ChevronRight, CircleDashed, GitBranch, History, Lib
 import { ARCH_STEP_NAMES, type ArchStepKey } from '../../services/architecture-step-selection'
 import { SECTION_NUMERALS, SECTION_ORDER } from './architecture/architecture-sections'
 import { useLocaleStore } from '../../stores/locale-store'
+import { useEditorStore } from '../../stores/editor-store'
+import { openBuiltinEditor } from '../../stores/open-builtin-editor'
 import { useProjectStore } from '../../stores/project-store'
 import { projectSessionContextFromProject } from '../../shared/project-session-context'
+import { ipc } from '../../services/ipc-client'
+import { leaveSettingsThen } from '../settings/unsaved-settings'
+import { createProjectArchTabId, shouldSyncProjectArchTab } from '../editor/arch-file-refresh-policy'
 import { WRITING_SKILL_STAGES } from '../../shared/writing-skills'
 import { skillRegistry, type LoadedSkill } from '../../services/agent/skill-registry'
 import { getStageSkillIds, loadWritingSkillBindings, type WritingSkillBindingsMap } from '../../services/agent/writing-skill-bindings'
@@ -73,8 +78,8 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const text = useLocaleStore(s => s.text)
   const currentStage = location?.kind === 'stage' ? location.stage : null
   const currentChapter = location?.kind === 'stage' ? location.chapter : undefined
+  const activeTab = useEditorStore(s => s.tabs.find(candidate => candidate.id === s.activeTabId))
   const [archExpanded, setArchExpanded] = useState(() => currentStage === 'architecture')
-  const [activeArchSection, setActiveArchSection] = useState<ArchStepKey | null>(null)
   const [skillsExpanded, setSkillsExpanded] = useState(false)
   const [skills, setSkills] = useState<LoadedSkill[]>([])
   const [skillBindings, setSkillBindings] = useState<WritingSkillBindingsMap>({})
@@ -82,6 +87,18 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   const clearSkill = () => useStageStore.setState({ selectedSkillId: null })
   const project = useProjectStore(s => s.currentProject)
   const projectSession = useMemo(() => projectSessionContextFromProject(project), [project])
+
+  const activeArchSection = useMemo<ArchStepKey | null>(() => {
+    if (settingsOpen || selectedSkillId || !activeTab) return null
+    if (activeTab.type === 'character') return 'characters'
+    if (activeTab.type === 'arch-file' && activeTab.filePath) {
+      if (activeTab.filePath === 'ai-novel://core/premise' || activeTab.filePath.endsWith('premise.md')) return 'premise'
+      if (activeTab.filePath === 'ai-novel://core/characters' || activeTab.filePath.endsWith('characters.md')) return 'characters'
+      if (activeTab.filePath === 'ai-novel://core/worldbuilding' || activeTab.filePath.endsWith('worldbuilding.md')) return 'worldbuilding'
+      if (activeTab.filePath === 'ai-novel://core/synopsis' || activeTab.filePath.endsWith('synopsis.md')) return 'synopsis'
+    }
+    return null
+  }, [activeTab, selectedSkillId, settingsOpen])
   const currentRow = useRef<HTMLButtonElement>(null)
   const chapterList = useRef<HTMLOListElement>(null)
   const chapterListShown = currentStage === 'manuscript' && chapters.length > 0
@@ -139,17 +156,54 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
   }, [currentStage])
 
   const jumpToArchSection = (key: ArchStepKey) => {
-    setActiveArchSection(key)
+    clearSkill()
     setArchExpanded(true)
-    if (currentStage !== 'architecture') {
-      clearSkill()
-      onStage('architecture')
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('pagekin:arch-section-focus', { detail: { key } }))
-      }, 120)
-    } else {
-      window.dispatchEvent(new CustomEvent('pagekin:arch-section-focus', { detail: { key } }))
-    }
+    leaveSettingsThen(() => {
+      const currentProject = useProjectStore.getState().currentProject
+      const session = projectSessionContextFromProject(currentProject)
+      if (!currentProject || !session) return
+      if (key === 'characters') {
+        openBuiltinEditor('character-editor', text('角色名单', 'Cast', '登場人物一覧'), 'character')
+        return
+      }
+      const projectKey = session.projectPath
+      const filePath = `ai-novel://core/${key}`
+      const tabId = createProjectArchTabId(projectKey, filePath)
+      const store = useEditorStore.getState()
+      const existing = store.tabs.find(candidate => candidate.id === tabId)
+      if (existing) {
+        store.setActiveTab(tabId)
+      }
+      void ipc.invokeWithProjectSession(session, 'db:project-core-get', projectKey)
+        .then(raw => {
+          const latestSession = projectSessionContextFromProject(useProjectStore.getState().currentProject)
+          if (!latestSession || latestSession.projectPath !== projectKey || latestSession.leaseId !== session.leaseId) return
+          const core = raw as Record<string, unknown> | null
+          const content = (core?.[key] as string) || ''
+          const latestStore = useEditorStore.getState()
+          const currentTab = latestStore.tabs.find(candidate => candidate.id === tabId)
+          if (currentTab) {
+            latestStore.setActiveTab(tabId)
+            if (shouldSyncProjectArchTab(currentTab, projectKey)) {
+              latestStore.syncTabContent(tabId, content)
+              latestStore.markTabSaved(tabId, content)
+            }
+          } else {
+            latestStore.openFile({
+              id: tabId,
+              name: text(...ARCH_STEP_NAMES[key]),
+              type: 'arch-file',
+              filePath,
+              content,
+              savedContent: content,
+              projectKey,
+            })
+          }
+        })
+        .catch(() => {
+          if (!existing) onStage('architecture')
+        })
+    })
   }
 
   useEffect(() => {
@@ -191,7 +245,7 @@ export default function StageSpine({ stages, chapters, location: activeLocation,
                   <button
                     type="button"
                     className="stage-row stage-row--arch"
-                    aria-current={isCurrent && !selectedSkillId ? 'page' : undefined}
+                    aria-current={isCurrent && activeArchSection === null && !selectedSkillId ? 'page' : undefined}
                     data-state={status.progress.state}
                     data-stage={status.stage}
                     onClick={() => {

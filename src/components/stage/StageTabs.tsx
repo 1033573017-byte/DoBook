@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { X } from 'lucide-react'
 import type { EditorTab } from '../../stores/editor-store'
 import { useLocaleStore } from '../../stores/locale-store'
+import { useStageStore } from '../../stores/navigation/stage-store'
 import { stageTabName } from './stage-text'
 import { useTabDrag } from './use-tab-drag'
 
@@ -18,6 +19,7 @@ interface StageTabsProps {
 
 export default function StageTabs({ tabs, activeTabId, onSelect, onClose, onMove, tabDomId, panelId }: StageTabsProps) {
   const text = useLocaleStore(s => s.text)
+  const selectedSkillId = useStageStore(s => s.selectedSkillId)
   const { strip, revealActive, labelHandlers } = useTabDrag({ tabIds: tabs.map(tab => tab.id), onSelect, onMove })
 
   useEffect(() => revealActive(), [activeTabId, revealActive])
@@ -48,7 +50,7 @@ export default function StageTabs({ tabs, activeTabId, onSelect, onClose, onMove
   return (
     <div className="stage-tabs" role="tablist" aria-label={text('已打开的页面', 'Open pages', '開いているページ')} ref={strip}>
       {tabs.map((tab, index) => {
-        const active = tab.id === activeTabId
+        const active = tab.id === activeTabId && !selectedSkillId
         const name = stageTabName(tab, text)
         return (
           <div key={tab.id} className="stage-tab" role="presentation" data-active={active || undefined} data-dirty={tab.dirty || undefined}>

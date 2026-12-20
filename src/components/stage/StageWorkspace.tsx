@@ -166,13 +166,19 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
           <StageTabs
             tabs={tabs}
             activeTabId={activeTab?.id ?? null}
-            onSelect={tabId => useEditorStore.getState().setActiveTab(tabId)}
+            onSelect={tabId => {
+              useStageStore.setState({ selectedSkillId: null })
+              useEditorStore.getState().setActiveTab(tabId)
+            }}
             onClose={requestCloseTab}
             onMove={(tabId, index) => useEditorStore.getState().moveTab(tabId, index)}
             tabDomId={tabDomId}
             panelId={STAGE_CONTENT_ID}
           />
-          <StageTabMenu tabs={tabs} activeTabId={activeTab?.id ?? null} onSelect={tabId => useEditorStore.getState().setActiveTab(tabId)} onCloseMany={closeMany} />
+          <StageTabMenu tabs={tabs} activeTabId={activeTab?.id ?? null} onSelect={tabId => {
+            useStageStore.setState({ selectedSkillId: null })
+            useEditorStore.getState().setActiveTab(tabId)
+          }} onCloseMany={closeMany} />
         </div>
       )}
       <div className="stage-body" onKeyDown={closeFloatingSheet} onFocus={event => skipCoveredFocus(event, sheetSlotRef.current)}>
