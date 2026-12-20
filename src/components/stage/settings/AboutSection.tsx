@@ -17,11 +17,11 @@ function GitHubSupportRow() {
   return (
     <div className="stage-set-row">
       <div>
-        <p className="stage-set-row-title">{text('在 GitHub 上支持书童', 'Support Pagekin on GitHub', 'GitHubで書童を応援する')}</p>
+        <p className="stage-set-row-title">{text('在 GitHub 上支持DoBook', 'Support DoBook on GitHub', 'GitHubでDoBookを応援する')}</p>
         <p className="stage-set-row-desc">{text(
-          '书童免费开源。觉得好用，就去 GitHub 点个 Star，让更多写长篇的作者找到它；有问题或想法，也欢迎去讨论区说。',
-          'Pagekin is free and open source. If it helps you, give it a star on GitHub so more novelists can find it. Questions and ideas are welcome in Discussions.',
-          '書童は無料のオープンソースです。役に立ったら、GitHubでStarを付けてください。ほかの長編作家にも見つけてもらいやすくなります。質問やアイデアはDiscussionsへどうぞ。',
+          'DoBook免费开源。觉得好用，就去 GitHub 点个 Star，让更多写长篇的作者找到它；有问题或想法，也欢迎去讨论区说。',
+          'DoBook is free and open source. If it helps you, give it a star on GitHub so more novelists can find it. Questions and ideas are welcome in Discussions.',
+          'DoBookは無料のオープンソースです。役に立ったら、GitHubでStarを付けてください。ほかの長編作家にも見つけてもらいやすくなります。質問やアイデアはDiscussionsへどうぞ。',
         )}</p>
         {failed && <p className="stage-set-error" role="alert">{t('error.officialHomepageOpenFailed')}</p>}
       </div>
@@ -42,7 +42,7 @@ function UserSurveyRow() {
   return (
     <div className="stage-set-row">
       <div>
-        <p className="stage-set-row-title">{text('说说你怎么用书童', 'Tell us how you use Pagekin', '書童の使い方を教えてください')}</p>
+        <p className="stage-set-row-title">{text('说说你怎么用DoBook', 'Tell us how you use DoBook', 'DoBookの使い方を教えてください')}</p>
         <p className="stage-set-row-desc">{text('13 道题，大约 2 分钟，在腾讯问卷里填。', '13 questions, about 2 minutes, on Tencent Survey.', '全13問、約2分です。Tencentのアンケートで回答します。')}</p>
         {failed && <p className="stage-set-error" role="alert">{t('error.userSurveyOpenFailed')}</p>}
       </div>
@@ -62,7 +62,7 @@ export default function AboutSection() {
       <div className="stage-set-about">
         <span className="stage-set-about-mark" aria-hidden="true" />
         <div>
-          <p className="stage-set-about-name">{text(`${APP_BRAND.zhName} ${APP_BRAND.enName}`, APP_BRAND.enName, APP_BRAND.enName)}</p>
+          <p className="stage-set-about-name">{APP_BRAND.enName}</p>
           <p className="stage-set-about-former">{text(`原名「${APP_BRAND.formerZhName}」`, `Formerly “${APP_BRAND.formerEnName}”`, `旧称「${APP_BRAND.formerEnName}」`)}</p>
           <p className="stage-set-about-version">{text('版本', 'Version', 'バージョン')} <span className="pi-num">{__APP_VERSION__}</span></p>
         </div>

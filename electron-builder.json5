@@ -15,7 +15,7 @@
     "node_modules/@lancedb/lancedb-win32-x64-msvc/**/*"
   ],
   // exe、.app、卸载程序与任务管理器里显示的名字。安装目录、注册表键、设置目录与更新缓存都不随它变（ADR-0022）。
-  "productName": "书童",
+  "productName": "DoBook",
   "directories": {
     "output": "release/${version}"
   },

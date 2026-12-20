@@ -17,7 +17,7 @@ export const ENVELOPE_LABELS: Record<Exclude<keyof UsageReport, 'fields'>, Label
 
 export const FIELD_LABELS: Record<FieldName, Label> = {
   week: ['哪一周', 'Which week', '対象の週'],
-  appVersion: ['书童版本', 'Pagekin version', '書童のバージョン'],
+  appVersion: ['DoBook版本', 'DoBook version', 'DoBookのバージョン'],
   platform: ['系统', 'System', 'OS'],
   statsAge: ['开启统计多久', 'How long statistics have been on', '統計を有効にしてからの期間'],
   daysOpened: ['这一周打开了几天', 'Days opened this week', 'この週に開いた日数'],

@@ -1,7 +1,7 @@
 import type { UpdateBackend } from './update-service'
 
-export const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/EthanYoQ/AI-Novel-Writer/releases/latest'
-export const GITHUB_LATEST_RELEASE_PAGE = 'https://github.com/EthanYoQ/AI-Novel-Writer/releases/latest'
+export const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/1033573017-byte/DoBook/releases/latest'
+export const GITHUB_LATEST_RELEASE_PAGE = 'https://github.com/1033573017-byte/DoBook/releases/latest'
 
 interface ReleaseResponse {
   ok: boolean
@@ -17,7 +17,7 @@ export function createGitHubReleaseUpdateBackend(fetcher: ReleaseFetcher = fetch
       const response = await fetcher(GITHUB_LATEST_RELEASE_API, {
         headers: {
           Accept: 'application/vnd.github+json',
-          'User-Agent': 'AI-Novel-Writer',
+          'User-Agent': 'DoBook',
           'X-GitHub-Api-Version': '2022-11-28',
         },
       })

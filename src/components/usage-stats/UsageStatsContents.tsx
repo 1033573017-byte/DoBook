@@ -34,9 +34,9 @@ export default function UsageStatsContents({ view }: { view: AvailableView }) {
   return (
     <div className="usage-stats-contents">
       <p>{text(
-        '报告不带设备编号。发到 https://stats.orz.md/report，这个地址只接收，不能查看或下载。书童的接收程序不读取也不保存 IP；接收用的 Cloudflare 在境外，会自己保留约 30 天的连接记录。',
-        'Reports carry no device ID. They go to https://stats.orz.md/report, which only receives and cannot be viewed or downloaded. Pagekin’s receiver does not read or store IP addresses; it runs on Cloudflare, outside mainland China, which keeps its own connection records for about 30 days.',
-        'レポートに端末の番号は含まれません。送り先の https://stats.orz.md/report は受け取り専用で、閲覧もダウンロードもできません。書童の受信プログラムはIPアドレスを読み取らず、保存もしません。中国本土の外にあるCloudflareが、接続記録を約30日間保持します。',
+        '报告不带设备编号。发到 https://stats.orz.md/report，这个地址只接收，不能查看或下载。DoBook的接收程序不读取也不保存 IP；接收用的 Cloudflare 在境外，会自己保留约 30 天的连接记录。',
+        'Reports carry no device ID. They go to https://stats.orz.md/report, which only receives and cannot be viewed or downloaded. DoBook’s receiver does not read or store IP addresses; it runs on Cloudflare, outside mainland China, which keeps its own connection records for about 30 days.',
+        'レポートに端末の番号は含まれません。送り先の https://stats.orz.md/report は受け取り専用で、閲覧もダウンロードもできません。DoBookの受信プログラムはIPアドレスを読み取らず、保存もしません。中国本土の外にあるCloudflareが、接続記録を約30日間保持します。',
       )}</p>
       {view.state !== 'stopped' && <p>{text(
         '关闭统计会立刻删除本机已记的数。已经发出的删不掉，因为服务器上分不出是谁的。',

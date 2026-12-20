@@ -37,7 +37,7 @@ export function restoredMessage(result: Restored, text: LocalizedText): string {
           '本文のtxtファイルを書き込めませんでした。同じ画面で「本文を再度書き込む」を選んでください。'))
       }
       lines.push(text('如果删除前在软件外改过它的 txt，项目文件夹里会多一份，删掉不要的那份即可。',
-        'If you edited its manuscript file outside Pagekin before deleting it, the project folder now has an extra copy. Delete the one you don’t need.',
+        'If you edited its manuscript file outside DoBook before deleting it, the project folder now has an extra copy. Delete the one you don’t need.',
         '削除前にアプリの外でtxtファイルを編集していた場合、プロジェクトフォルダーにコピーが残ります。不要な方を削除してください。'))
       return lines.join('\n')
     }

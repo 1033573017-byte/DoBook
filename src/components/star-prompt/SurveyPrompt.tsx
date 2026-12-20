@@ -17,9 +17,9 @@ export default function SurveyPrompt({ chapter, onEnd }: { chapter: number; onEn
     <div className="survey-prompt">
       <p className="survey-prompt-text">
         {text(
-          `写到第 ${chapter} 章了。想听听你是怎么用书童的：`,
-          `You have reached chapter ${chapter}. Tell us how you use Pagekin: `,
-          `第${chapter}章まで書けました。書童の使い方を聞かせてください：`,
+          `写到第 ${chapter} 章了。想听听你是怎么用DoBook的：`,
+          `You have reached chapter ${chapter}. Tell us how you use DoBook: `,
+          `第${chapter}章まで書けました。DoBookの使い方を聞かせてください：`,
         )}
         <button type="button" className="survey-prompt-link" onClick={open}>{text('2 分钟问卷', '2-minute survey', '2分のアンケート')}</button>
       </p>

@@ -124,7 +124,7 @@ export default function AppearanceSection() {
       </Row>
       <Row
         title={text('在后台时通知我', 'Notify me in the background', 'バックグラウンドで通知')}
-        desc={text('书童不在前台时，写作、审稿、修稿或定稿结束会弹系统通知。', 'When Pagekin is in the background, get a system notification when drafting, review, revision or finalizing ends.', 'アプリがバックグラウンドにあるときは、執筆、レビュー、改稿、定稿の完了をシステム通知でお知らせします。')}
+        desc={text('DoBook不在前台时，写作、审稿、修稿或定稿结束会弹系统通知。', 'When DoBook is in the background, get a system notification when drafting, review, revision or finalizing ends.', 'アプリがバックグラウンドにあるときは、執筆、レビュー、改稿、定稿の完了をシステム通知でお知らせします。')}
         control={<Check kind="switch" checked={notifyInBackground.enabled} disabled={notifyInBackground.saving} onChange={checked => void notifyInBackground.set(checked)}
           label={<span className="stage-visually-hidden">{text('在后台时通知我', 'Notify me in the background', 'バックグラウンドで通知')}</span>} />}
       >

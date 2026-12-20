@@ -200,8 +200,8 @@ function ProjectBackupPanelSession({
       const cleared = await ipc.invoke('cloud-backup:clear-credential', connected.account.accountId)
       if (!cleared.success) {
         return fail(resultText(confirmed) + (isSessionOnly
-          ? text('刚填的密码没能清掉，还记在书童里，退出书童后就不在了。', ' The password you just entered could not be cleared; Pagekin still holds it until you quit.', '入力したパスワードを消去できませんでした。Pagekin を終了するまで保持されます。')
-          : text('刚填的密码没能从这台电脑上删掉，仍加密存在书童的数据文件夹里。', ' The password you just entered could not be removed from this computer; it is still stored encrypted in the Pagekin data folder.', '入力したパスワードをこのコンピューターから削除できませんでした。Pagekin のデータフォルダーに暗号化されたまま保存されています。')))
+          ? text('刚填的密码没能清掉，还记在DoBook里，退出DoBook后就不在了。', ' The password you just entered could not be cleared; DoBook still holds it until you quit.', '入力したパスワードを消去できませんでした。DoBook を終了するまで保持されます。')
+          : text('刚填的密码没能从这台电脑上删掉，仍加密存在DoBook的数据文件夹里。', ' The password you just entered could not be removed from this computer; it is still stored encrypted in the DoBook data folder.', '入力したパスワードをこのコンピューターから削除できませんでした。DoBook のデータフォルダーに暗号化されたまま保存されています。')))
       }
       throw failed(confirmed)
     }

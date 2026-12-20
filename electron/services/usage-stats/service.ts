@@ -195,7 +195,7 @@ export class UsageStatsService {
     try {
       const response = await fetch(this.deps.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Pagekin' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'DoBook' },
         body: JSON.stringify(report),
         redirect: 'manual',
         signal: AbortSignal.any([this.sending.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),

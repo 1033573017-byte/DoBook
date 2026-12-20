@@ -153,9 +153,9 @@ async function confirmLegacyKnowledgeAbsent(
   text: LocalizedText,
 ): Promise<ChapterDeletionResult | null> {
   const confirmed = await confirm(text(
-    '这是旧版本定稿。书童认不出的知识库资料不会自动删除，请先到知识库手动清理，再点「我已人工核对/清理，继续删除」。',
-    'This chapter was finalized by an older version. Knowledge base entries Pagekin can’t trace to it won’t be removed. Clean them up in the knowledge base first, then choose “I have checked; continue deletion”.',
-    '旧版の定稿のため、Pagekinが識別できない資料はナレッジベースに残ります。手動で片付けてから「手動で確認・片付け済み、削除を続行」を押してください。',
+    '这是旧版本定稿。DoBook认不出的知识库资料不会自动删除，请先到知识库手动清理，再点「我已人工核对/清理，继续删除」。',
+    'This chapter was finalized by an older version. Knowledge base entries DoBook can’t trace to it won’t be removed. Clean them up in the knowledge base first, then choose “I have checked; continue deletion”.',
+    '旧版の定稿のため、DoBookが識別できない資料はナレッジベースに残ります。手動で片付けてから「手動で確認・片付け済み、削除を続行」を押してください。',
   ), {
     title: text('先检查知识库', 'Check the knowledge base first', '先にナレッジベースを確認'),
     confirmText: text('我已人工核对/清理，继续删除', 'I have checked; continue deletion', '手動で確認・片付け済み、削除を続行'),
