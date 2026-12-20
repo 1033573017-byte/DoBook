@@ -23,8 +23,6 @@ import { SettingsPage, SetupPage } from './stage-pages'
 import StageHistory from './history/StageHistory'
 import StageKnowledge from './knowledge/StageKnowledge'
 import StagePlot from './plot/StagePlot'
-import StageTabMenu, { CloseTabsConfirm } from './StageTabMenu'
-import StageTabs from './StageTabs'
 import { commandLabel, isComposing, isModalOpen } from './shortcut-keys'
 import BlueprintRecovery from './blueprint/BlueprintRecovery'
 import StageBlueprint from './blueprint/StageBlueprint'
@@ -32,7 +30,7 @@ import ChapterView from './chapter/ChapterView'
 import ProseDocument from './chapter/ProseDocument'
 import { installChapterTabRouting, isChapterViewTab, isProseDocumentTab } from './chapter/chapter-tab-routing'
 import { stageTabName } from './stage-text'
-import { cancelCloseTab, closeCleanTabs, confirmCloseTab, requestCloseTab, STAGE_CONTENT_ID } from './tab-close'
+import { cancelCloseTab, confirmCloseTab, requestCloseTab, STAGE_CONTENT_ID } from './tab-close'
 
 function TabContent({ tab, project }: { tab: EditorTab; project: ProjectData }) {
   const text = useLocaleStore(s => s.text)
@@ -114,20 +112,14 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
     return () => { cancelled = true }
   }, [selectedSkillId, projectSession])
   const selectedSkill = selectedSkillId ? skillRegistry.listAll().find(skill => skill.skillId === selectedSkillId) ?? null : null
-  const tabDomId = (tabId: string) => `${STAGE_CONTENT_ID}-tab-${tabId.replace(/[^\w-]/g, '_')}`
   const closingTabId = useStageStore(s => s.closingTabId)
   const pending = tabs.find(tab => tab.id === closingTabId) ?? null
   const pendingName = pending ? stageTabName(pending, text) : ''
-  const [closingMany, setClosingMany] = useState<readonly string[] | null>(null)
   const sheetSlotRef = useRef<HTMLDivElement>(null)
   const closeFloatingSheet = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return
     if (isComposing(event.nativeEvent) || isModalOpen() || settingsOpen || isEditable(event.target)) return
     if (floatingSheet(sheetSlotRef.current)) useStageStore.setState({ sheet: null })
-  }
-  const closeMany = (tabIds: readonly string[]) => {
-    const dirty = closeCleanTabs(tabIds)
-    if (dirty.length > 0) setClosingMany(dirty)
   }
 
   const activeTab = tabs.find(tab => tab.id === activeTabId)
@@ -158,29 +150,8 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
     )
   }
 
-  const showTabs = !focus && !settingsOpen && tabs.length > 1
   return (
     <main className="stage-panel" data-page={work ? undefined : 'settings'}>
-      {showTabs && (
-        <div className="stage-tabbar">
-          <StageTabs
-            tabs={tabs}
-            activeTabId={activeTab?.id ?? null}
-            onSelect={tabId => {
-              useStageStore.setState({ selectedSkillId: null })
-              useEditorStore.getState().setActiveTab(tabId)
-            }}
-            onClose={requestCloseTab}
-            onMove={(tabId, index) => useEditorStore.getState().moveTab(tabId, index)}
-            tabDomId={tabDomId}
-            panelId={STAGE_CONTENT_ID}
-          />
-          <StageTabMenu tabs={tabs} activeTabId={activeTab?.id ?? null} onSelect={tabId => {
-            useStageStore.setState({ selectedSkillId: null })
-            useEditorStore.getState().setActiveTab(tabId)
-          }} onCloseMany={closeMany} />
-        </div>
-      )}
       <div className="stage-body" onKeyDown={closeFloatingSheet} onFocus={event => skipCoveredFocus(event, sheetSlotRef.current)}>
         {settingsOpen && <SettingsPage library={!work} />}
         {work && <div
@@ -188,8 +159,6 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
           hidden={settingsOpen}
           id={STAGE_CONTENT_ID}
           tabIndex={-1}
-          role={showTabs ? 'tabpanel' : undefined}
-          aria-labelledby={showTabs && activeTab ? tabDomId(activeTab.id) : undefined}
         >
           {selectedSkill && !settingsOpen
             ? (
@@ -236,7 +205,6 @@ export default function StageWorkspace({ library, focus }: { library: boolean; f
         cancelLabel={text('继续编辑', 'Keep editing', '編集を続ける')}
         onConfirm={confirmCloseTab}
       />
-      <CloseTabsConfirm pending={closingMany} onSettled={() => setClosingMany(null)} />
     </main>
   )
 }

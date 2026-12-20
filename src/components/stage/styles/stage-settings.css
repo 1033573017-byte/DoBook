@@ -526,18 +526,8 @@
   width: 52px;
   height: 52px;
   flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-panel);
-  background: var(--ink);
-}
-
-.stage-set-about-mark::before {
-  content: "";
-  width: 34px;
-  height: 38px;
-  background: var(--frame);
-  mask: url("../../../assets/brand/pagekin-mark.svg") center / contain no-repeat;
+  border-radius: 12px;
+  background: url("../../../assets/brand/dobook-logo.svg") center / cover no-repeat;
 }
 
 .stage-set-about-name {

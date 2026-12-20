@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="54" fill="#1C1F24"/>
+  <!-- Left book page with classic serif corners -->
+  <path d="M34 50 H98 C105 50 112 52 117 55 V119 L125 112 V208 C116 203 106 201 95 201 H34 V194 C40 194 43 190 43 183 V67 C43 60 40 56 34 56 Z" fill="#F7F3E8"/>
+  <!-- Right book page shaped as bold editorial letter D -->
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M131 112 L139 119 V55 C145 52 153 50 164 50 C205 50 226 81 226 126 C226 171 203 201 161 201 C150 201 140 203 131 208 Z M155 72 V180 H161 C186 180 201 159 201 126 C201 93 186 72 161 72 Z" fill="#F7F3E8"/>
+  <!-- Crimson swallowtail bookmark ribbon -->
+  <path d="M117 53 L128 60 L139 53 V108 L128 99 L117 108 Z" fill="#B5402C"/>
+</svg>
